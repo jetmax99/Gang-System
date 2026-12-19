@@ -26,7 +26,6 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react";
-import { GhostgangShowcase } from "./components/GhostgangShowcase";
 import {
   deleteMemberFromCloud,
   fetchMembersFromCloud,
@@ -736,40 +735,6 @@ export default function GangDashboard() {
         </aside>
 
         <main className="min-h-screen flex-1 overflow-y-auto bg-zinc-950 p-6 md:p-8">
-          <GhostgangShowcase
-            memberCount={members.length}
-            onlineCount={onlineCount}
-            checkInCount={checkIns.length}
-            leaveCount={leaveLogs.length}
-            currentUserLabel={
-              isAuthenticated ? `${session.displayName} (${session.role})` : undefined
-            }
-            onOpenLogin={() => setIsLoginModalOpen(true)}
-            activeTab={activeTab}
-            onSelectTab={(tabId) => { setActiveTab(tabId); setHasStarted(true); }}
-            onOpenRegister={handleOpenRegister}
-            onJumpSection={(sectionId) => {
-              if (sectionId === "gang-roster") {
-                handleJumpSection("gang-main-workspace", "members");
-                return;
-              }
-              if (sectionId === "gang-checkin") {
-                handleJumpSection("gang-main-workspace", "checkin");
-                return;
-              }
-              if (sectionId === "gang-leave") {
-                handleJumpSection("gang-main-workspace", "leave");
-                return;
-              }
-              if (sectionId === "gang-summary") {
-                handleJumpSection("gang-main-workspace", "summary");
-                return;
-              }
-              handleJumpSection(sectionId);
-            }}
-          />
-
-          <div id="gang-main-workspace" className="scroll-mt-6">
             <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
               <div>
                 <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
@@ -835,8 +800,6 @@ export default function GangDashboard() {
               >
                 {statusMessage.text}
               </div>
-            )}
-
             {activeTab === "members" && (
               <div className="space-y-8">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -884,8 +847,6 @@ export default function GangDashboard() {
                   }}
                 />
               </div>
-            )}
-
             {activeTab === "checkin" && (
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
@@ -926,8 +887,6 @@ export default function GangDashboard() {
                 canUploadEvidence={canUploadEvidence}
                 onNotify={setStatusMessage}
               />
-            )}
-
             {activeTab === "leave" && (
               <LeaveRoom
                 members={members}
@@ -937,8 +896,6 @@ export default function GangDashboard() {
                 session={session}
                 onNotify={setStatusMessage}
               />
-            )}
-
             {activeTab === "resources" && (
               <ResourceRoom
                 resources={resources}
@@ -948,8 +905,6 @@ export default function GangDashboard() {
                 session={session}
                 onNotify={setStatusMessage}
               />
-            )}
-
             {activeTab === "airdrop" && (
               <RaidEvidenceRoom
                 members={members}
@@ -960,8 +915,6 @@ export default function GangDashboard() {
                 canUploadEvidence={canUploadEvidence}
                 onNotify={setStatusMessage}
               />
-            )}
-
             {activeTab === "summary" && (
               <AttendanceSummaryDashboard
                 members={members}
@@ -998,8 +951,6 @@ export default function GangDashboard() {
                   }
                 }}
               />
-            )}
-
             {activeTab === "account" && (
               <div className="max-w-3xl space-y-6">
                 {statusMessage && (
@@ -1049,7 +1000,6 @@ export default function GangDashboard() {
                 />
               </div>
             )}
-          </div>
         </main>
       </div>
 
