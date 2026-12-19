@@ -15,19 +15,19 @@ export interface CroppedOcrImage {
 }
 
 const PRESET_BOXES: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
-  // Aligned to the HUD date/clock strip at bottom-right
+  // Covers the bottom-right HUD date + clock strip cleanly across resolutions
   "bottom-right-clock": {
-    xRatio: 0.75,
-    yRatio: 0.85,
-    wRatio: 0.19,
-    hRatio: 0.11,
+    xRatio: 0.72,
+    yRatio: 0.87,
+    wRatio: 0.26,
+    hRatio: 0.13,
   },
-  // Slightly wider fallback if resolution/HUD scale differs
+  // Wider fallback if HUD scale shifts slightly
   "bottom-right": {
-    xRatio: 0.70,
-    yRatio: 0.83,
-    wRatio: 0.28,
-    hRatio: 0.15,
+    xRatio: 0.65,
+    yRatio: 0.82,
+    wRatio: 0.35,
+    hRatio: 0.18,
   },
 };
 
