@@ -1,25 +1,34 @@
-export type OcrCropPreset =
-  | "bottom-right-clock"
-  | "top-right"
-  | "top-left"
-  | "bottom-right"
-  | "bottom-left"
-  | "full";
+export type OcrCropPreset = "bottom-right-clock" | "bottom-right" | "full";
 
 export interface CropBox {
-  x: number; // 0..1
-  y: number; // 0..1
-  w: number; // 0..1
-  h: number; // 0..1
+  xRatio: number;
+  yRatio: number;
+  wRatio: number;
+  hRatio: number;
 }
 
-export const OCR_PRESETS: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
-  // โซน 19 Dec + 20:18:58 ใน Test.jpg (เผื่อขอบนิดหน่อย)
-  "bottom-right-clock": { x: 0.76, y: 0.91, w: 0.20, h: 0.085 },
-  "bottom-right": { x: 0.70, y: 0.84, w: 0.30, h: 0.16 },
-  "top-right": { x: 0.72, y: 0.0, w: 0.28, h: 0.22 },
-  "top-left": { x: 0.0, y: 0.0, w: 0.30, h: 0.22 },
-  "bottom-left": { x: 0.0, y: 0.78, w: 0.30, h: 0.22 },
+export interface CroppedOcrImage {
+  dataUrl: string;
+  width: number;
+  height: number;
+  preset: OcrCropPreset;
+}
+
+const PRESET_BOXES: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
+  // Target HUD date + clock strip at bottom-right (e.g., "19 Dec  20:18:58")
+  "bottom-right-clock": {
+    xRatio: 0.76,
+    yRatio: 0.90,
+    wRatio: 0.18,
+    hRatio: 0.10,
+  },
+  // Broader bottom-right HUD fallback
+  "bottom-right": {
+    xRatio: 0.65,
+    yRatio: 0.84,
+    wRatio: 0.35,
+    hRatio: 0.16,
+  },
 };
 
 function loadImageFromFile(file: File): Promise<HTMLImageElement> {
@@ -30,9 +39,9 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
       URL.revokeObjectURL(url);
       resolve(img);
     };
-    img.onerror = () => {
+    img.onerror = (err) => {
       URL.revokeObjectURL(url);
-      reject(new Error("ไม่สามารถโหลดรูปภาพได้"));
+      reject(err);
     };
     img.src = url;
   });
@@ -41,72 +50,50 @@ function loadImageFromFile(file: File): Promise<HTMLImageElement> {
 export async function cropAndZoomForOcr(
   file: File,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 3.5
-): Promise<{ dataUrl: string; blob: Blob }> {
+  scale = 3.5,
+  highContrast = true
+): Promise<CroppedOcrImage> {
   const img = await loadImageFromFile(file);
-  const natW = img.naturalWidth || img.width;
-  const natH = img.naturalHeight || img.height;
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
 
-  const box =
-    preset === "full"
-      ? { x: 0, y: 0, w: 1, h: 1 }
-      : OCR_PRESETS[preset];
+  let sx = 0;
+  let sy = 0;
+  let sw = srcW;
+  let sh = srcH;
 
-  const sx = Math.max(0, Math.floor(natW * box.x));
-  const sy = Math.max(0, Math.floor(natH * box.y));
-  const sw = Math.max(1, Math.min(natW - sx, Math.floor(natW * box.w)));
-  const sh = Math.max(1, Math.min(natH - sy, Math.floor(natH * box.h)));
+  if (preset !== "full") {
+    const box = PRESET_BOXES[preset];
+    sx = Math.max(0, Math.floor(srcW * box.xRatio));
+    sy = Math.max(0, Math.floor(srcH * box.yRatio));
+    sw = Math.max(1, Math.min(srcW - sx, Math.floor(srcW * box.wRatio)));
+    sh = Math.max(1, Math.min(srcH - sy, Math.floor(srcH * box.hRatio)));
+  }
+
+  const outW = Math.max(1, Math.round(sw * scale));
+  const outH = Math.max(1, Math.round(sh * scale));
 
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(sw * scale);
-  canvas.height = Math.round(sh * scale);
+  canvas.width = outW;
+  canvas.height = outH;
 
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("ไม่สามารถสร้าง canvas ได้");
+  if (!ctx) {
+    throw new Error("Canvas 2D context unavailable");
+  }
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-
-  // ดัน contrast + ขาว-ดำ ให้ตัวอักษรสีขาวบนพื้นเข้มอ่านง่ายขึ้น
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const d = imageData.data;
-  const contrast = 1.7;
-  for (let i = 0; i < d.length; i += 4) {
-    const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-    const adj = Math.max(0, Math.min(255, (gray - 128) * contrast + 128));
-    d[i] = adj;
-    d[i + 1] = adj;
-    d[i + 2] = adj;
-  }
-  ctx.putImageData(imageData, 0, 0);
-
-  const dataUrl = canvas.toDataURL("image/png");
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("แปลง blob ไม่สำเร็จ"))), "image/png");
-  });
-
-  return { dataUrl, blob };
-}
-
-export async function runAutoOcrWithFallback(
-  file: File,
-  recognize: (source: Blob | string) => Promise<string>,
-  matcher: (text: string) => boolean
-): Promise<{ text: string; presetUsed: OcrCropPreset; previewDataUrl: string }> {
-  const order: OcrCropPreset[] = ["bottom-right-clock", "bottom-right", "full"];
-  let lastText = "";
-  let lastPreview = "";
-
-  for (const preset of order) {
-    const { dataUrl, blob } = await cropAndZoomForOcr(file, preset, preset === "full" ? 1 : 3.5);
-    const text = (await recognize(blob)) || "";
-    lastText = text;
-    lastPreview = dataUrl;
-    if (matcher(text)) {
-      return { text, presetUsed: preset, previewDataUrl: dataUrl };
-    }
+  if (highContrast) {
+    ctx.filter = "grayscale(1) contrast(1.8) brightness(1.15)";
   }
 
-  return { text: lastText, presetUsed: "full", previewDataUrl: lastPreview };
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+  return {
+    dataUrl: canvas.toDataURL("image/png"),
+    width: outW,
+    height: outH,
+    preset,
+  };
 }
