@@ -297,6 +297,36 @@ function extractHudClockTime(rawText: string): string | null {
   const ss = match[3];
   return `${hh}.${mm}.${ss}`;
 }
+async function buildInvertedOcrDataUrl(dataUrl: string, threshold = 165): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = Math.max(1, (img.naturalWidth || img.width) * 2);
+      const h = Math.max(1, (img.naturalHeight || img.height) * 2);
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return resolve(dataUrl);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, 0, 0, w, h);
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const val = lum >= threshold ? 0 : 255;
+        d[i] = val;
+        d[i + 1] = val;
+        d[i + 2] = val;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 async function verifyImageDateMatchesToday(dataUrl: string, expectedDate: string, options?: { allowClockFallback?: boolean }): Promise<ImageDateCheck> {
   const worker = await createWorker("eng");
   try {
