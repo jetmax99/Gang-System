@@ -637,6 +637,32 @@ function toImageDateCheckFromMulti(
     reason: multi.reason,
   } as ImageDateCheck;
 }
+function normalizeToIsoDate(value: string | null | undefined, fallbackIso: string): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const dmySlash = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmySlash) {
+    const day = dmySlash[1].padStart(2, "0");
+    const month = dmySlash[2].padStart(2, "0");
+    return `${dmySlash[3]}-${month}-${day}`;
+  }
+
+  const hudMatch = trimmed.match(/^(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/i);
+  if (hudMatch) {
+    const months: Record<string, string> = {
+      jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+      jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+    };
+    const year = fallbackIso.slice(0, 4);
+    const month = months[hudMatch[2].toLowerCase()];
+    const day = hudMatch[1].padStart(2, "0");
+    if (month) return `${year}-${month}-${day}`;
+  }
+
+  return null;
+}
 export function CheckInRoom({
   members,
   checkIns,
@@ -751,8 +777,11 @@ export function CheckInRoom({
     }
 
     const currentToday = getTodayBangkokDate();
-    const verifiedDate = dateCheck.status === "matched" ? dateCheck.detectedDate : null;
-    if (!evidenceDataUrl || !verifiedDate || verifiedDate !== currentToday) {
+    const detectedIso =
+      dateCheck.status === "matched"
+        ? normalizeToIsoDate(dateCheck.detectedDate, currentToday) ?? currentToday
+        : null;
+    if (!evidenceDataUrl || !detectedIso || detectedIso !== currentToday) {
       onNotify({
         type: "error",
         text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`,
@@ -1093,8 +1122,11 @@ export function RaidEvidenceRoom({
     }
 
     const currentToday = getTodayBangkokDate();
-    const verifiedDate = dateCheck.status === "matched" ? dateCheck.detectedDate : null;
-    if (!evidenceDataUrl || !verifiedDate || verifiedDate !== currentToday) {
+    const detectedIso =
+      dateCheck.status === "matched"
+        ? normalizeToIsoDate(dateCheck.detectedDate, currentToday) ?? currentToday
+        : null;
+    if (!evidenceDataUrl || !detectedIso || detectedIso !== currentToday) {
       onNotify({
         type: "error",
         text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`,
