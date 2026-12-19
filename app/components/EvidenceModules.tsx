@@ -301,27 +301,77 @@ async function buildInvertedOcrDataUrl(dataUrl: string, threshold = 165): Promis
   return new Promise((resolve) => {
     const img = new Image();
     img.onload = () => {
-      const w = Math.max(1, (img.naturalWidth || img.width) * 2);
-      const h = Math.max(1, (img.naturalHeight || img.height) * 2);
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return resolve(dataUrl);
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, w, h);
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-        const val = lum >= threshold ? 0 : 255;
-        d[i] = val;
-        d[i + 1] = val;
-        d[i + 2] = val;
+      const srcW = img.naturalWidth || img.width;
+      const srcH = img.naturalHeight || img.height;
+      if (srcW < 1 || srcH < 1) return resolve(dataUrl);
+
+      const scale = 3;
+      const pad = 24;
+      const scaledW = Math.round(srcW * scale);
+      const scaledH = Math.round(srcH * scale);
+
+      // 1) Upscale once with high-quality smoothing
+      const baseCanvas = document.createElement("canvas");
+      baseCanvas.width = scaledW;
+      baseCanvas.height = scaledH;
+      const baseCtx = baseCanvas.getContext("2d");
+      if (!baseCtx) return resolve(dataUrl);
+      baseCtx.imageSmoothingEnabled = true;
+      baseCtx.imageSmoothingQuality = "high";
+      baseCtx.drawImage(img, 0, 0, scaledW, scaledH);
+
+      // 2) Compute luminance + simple box blur for unsharp mask (sharpen HUD edges)
+      const srcData = baseCtx.getImageData(0, 0, scaledW, scaledH).data;
+      const lum = new Float32Array(scaledW * scaledH);
+      for (let i = 0, p = 0; i < srcData.length; i += 4, p++) {
+        lum[p] = 0.299 * srcData[i] + 0.587 * srcData[i + 1] + 0.114 * srcData[i + 2];
       }
-      ctx.putImageData(imgData, 0, 0);
-      resolve(canvas.toDataURL("image/png"));
+
+      const blur = new Float32Array(scaledW * scaledH);
+      for (let y = 0; y < scaledH; y++) {
+        const y0 = Math.max(0, y - 1);
+        const y1 = Math.min(scaledH - 1, y + 1);
+        for (let x = 0; x < scaledW; x++) {
+          const x0 = Math.max(0, x - 1);
+          const x1 = Math.min(scaledW - 1, x + 1);
+          let sum = 0;
+          let count = 0;
+          for (let yy = y0; yy <= y1; yy++) {
+            const row = yy * scaledW;
+            for (let xx = x0; xx <= x1; xx++) {
+              sum += lum[row + xx];
+              count++;
+            }
+          }
+          blur[y * scaledW + x] = sum / count;
+        }
+      }
+
+      // 3) Output padded black-on-white image for Tesseract
+      const outCanvas = document.createElement("canvas");
+      outCanvas.width = scaledW + pad * 2;
+      outCanvas.height = scaledH + pad * 2;
+      const outCtx = outCanvas.getContext("2d");
+      if (!outCtx) return resolve(dataUrl);
+
+      outCtx.fillStyle = "#ffffff";
+      outCtx.fillRect(0, 0, outCanvas.width, outCanvas.height);
+
+      const outImg = outCtx.createImageData(scaledW, scaledH);
+      const outD = outImg.data;
+      const sharpAmount = 1.35;
+
+      for (let p = 0, i = 0; p < lum.length; p++, i += 4) {
+        const sharp = lum[p] + sharpAmount * (lum[p] - blur[p]);
+        const val = sharp >= threshold ? 0 : 255;
+        outD[i] = val;
+        outD[i + 1] = val;
+        outD[i + 2] = val;
+        outD[i + 3] = 255;
+      }
+
+      outCtx.putImageData(outImg, pad, pad);
+      resolve(outCanvas.toDataURL("image/png"));
     };
     img.onerror = () => resolve(dataUrl);
     img.src = dataUrl;
