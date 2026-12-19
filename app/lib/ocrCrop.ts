@@ -15,19 +15,19 @@ export interface CroppedOcrImage {
 }
 
 const PRESET_BOXES: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
-  // Tight bottom-right HUD date + time strip
+  // Tight strip around the HUD date ("19 Dec") next to the clock
   "bottom-right-clock": {
-    xRatio: 0.72,
-    yRatio: 0.86,
-    wRatio: 0.28,
-    hRatio: 0.14,
+    xRatio: 0.80,
+    yRatio: 0.89,
+    wRatio: 0.14,
+    hRatio: 0.08,
   },
-  // Wider bottom-right fallback
+  // Slightly wider fallback if resolution/HUD scale differs
   "bottom-right": {
-    xRatio: 0.62,
-    yRatio: 0.80,
-    wRatio: 0.38,
-    hRatio: 0.20,
+    xRatio: 0.74,
+    yRatio: 0.86,
+    wRatio: 0.24,
+    hRatio: 0.12,
   },
 };
 
@@ -43,7 +43,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function cropBottomRightDataUrl(
   dataUrl: string,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 3.5,
+  scale = 4.5,
   highContrast = true
 ): Promise<CroppedOcrImage> {
   const img = await loadImage(dataUrl);
@@ -73,10 +73,14 @@ export async function cropBottomRightDataUrl(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable");
 
+  // White padding helps Tesseract single-line/block OCR on small HUD text
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, outW, outH);
+
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
   if (highContrast) {
-    ctx.filter = "grayscale(1) contrast(1.8) brightness(1.15)";
+    ctx.filter = "grayscale(1) contrast(1.35) brightness(1.1)";
   }
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
 
@@ -91,7 +95,7 @@ export async function cropBottomRightDataUrl(
 export async function cropAndZoomForOcr(
   file: File,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 3.5,
+  scale = 4.5,
   highContrast = true
 ): Promise<CroppedOcrImage> {
   const url = URL.createObjectURL(file);
