@@ -344,9 +344,14 @@ useEffect(() => {
     setStatusMessage({ type: "success", text: "ออกจากระบบแล้ว" });
   };
 
-  const handleDeleteMember = (id: number) => {
+  const handleDeleteMember = async (id: number) => {
     if (!isAdmin) return;
-    setMembers((prev) => prev.filter((m) => m.id !== id));
+    const ok = await deleteMemberFromCloud(id);
+    if (!ok) {
+      console.error("[handleDeleteMember] failed to delete from cloud:", id);
+      return;
+    }
+    setMembers((prev) => prev.filter((m) => Number(m.id) !== Number(id)));
   };
 
   const handleResetMemberPin = async (e: React.FormEvent) => {
