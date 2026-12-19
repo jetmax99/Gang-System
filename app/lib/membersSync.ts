@@ -1,20 +1,24 @@
-﻿import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type GangMemberRow = {
   id: string;
   name?: string;
+  nickname?: string;
   role?: string;
   position?: string;
   is_online?: boolean;
   daily_hours?: number;
   weekly_hours?: number;
   monthly_hours?: number;
+  pin_hash?: string | null;
+  account_role?: string;
+  updated_at?: string;
   [key: string]: unknown;
 };
 
 let clientCache: SupabaseClient | null = null;
 
-function getClient(): SupabaseClient | null {
+function getSupabaseClient(): SupabaseClient | null {
   if (clientCache) return clientCache;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -24,11 +28,46 @@ function getClient(): SupabaseClient | null {
 }
 
 export async function fetchMembersFromCloud(): Promise<GangMemberRow[] | null> {
-  const sb = getClient();
+  const sb = getSupabaseClient();
   if (!sb) return null;
-  const { data, error } = await sb.from("gang_members").select("*");
-  if (error) return null;
+  const { data, error } = await sb
+    .from("gang_members")
+    .select("*")
+    .order("updated_at", { ascending: true });
+  if (error) {
+    console.error("[membersSync] fetch error:", error.message);
+    return null;
+  }
   return (data ?? []) as GangMemberRow[];
+}
+
+export async function upsertMemberToCloud(row: GangMemberRow): Promise<boolean> {
+  const sb = getSupabaseClient();
+  if (!sb) return false;
+  const payload: GangMemberRow = {
+    ...row,
+    id: String(row.id),
+    updated_at: new Date().toISOString(),
+  };
+  const { error } = await sb
+    .from("gang_members")
+    .upsert(payload, { onConflict: "id" });
+  if (error) {
+    console.error("[membersSync] upsert error:", error.message);
+    return false;
+  }
+  return true;
+}
+
+export async function deleteMemberFromCloud(id: string | number): Promise<boolean> {
+  const sb = getSupabaseClient();
+  if (!sb) return false;
+  const { error } = await sb.from("gang_members").delete().eq("id", String(id));
+  if (error) {
+    console.error("[membersSync] delete error:", error.message);
+    return false;
+  }
+  return true;
 }
 
 export function subscribeMembersLive(handlers: {
@@ -36,11 +75,10 @@ export function subscribeMembersLive(handlers: {
   onDelete: (id: string) => void;
   onFallbackReload?: () => void;
 }): () => void {
-  const sb = getClient();
+  const sb = getSupabaseClient();
   if (!sb) return () => {};
 
   const channel = sb.channel("gang-members-live-sync");
-  // Cast as any to stay compatible across @supabase/realtime-js overload versions
   (channel as any)
     .on(
       "postgres_changes",

@@ -1,5 +1,10 @@
 "use client";
-import { fetchMembersFromCloud, subscribeMembersLive } from "./lib/membersSync";
+import {
+  deleteMemberFromCloud,
+  fetchMembersFromCloud,
+  subscribeMembersLive,
+  upsertMemberToCloud,
+} from "./lib/membersSync";
 
 import React, { useEffect, useRef, useState } from "react";
 import {

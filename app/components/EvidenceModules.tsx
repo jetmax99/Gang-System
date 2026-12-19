@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
 import {
   Camera,
@@ -12,14 +12,14 @@ import {
   Trophy,
   Medal,
   AlertTriangle,
-  ShieldCheck
+  ShieldCheck,
 } from "lucide-react";
 import {
   type CheckInRecord,
   type Member,
   type RaidLogRecord,
   type UserSession,
-  compressImageFile
+  compressImageFile,
 } from "../lib/storage";
 import type { SupabaseConfig } from "../lib/supabaseSync";
 
@@ -92,7 +92,7 @@ const MONTH_MAP: Record<string, string> = {
   "ก.ย.": "09",
   "ต.ค.": "10",
   "พ.ย.": "11",
-  "ธ.ค.": "12"
+  "ธ.ค.": "12",
 };
 
 function getTodayBangkokDate(): string {
@@ -117,8 +117,8 @@ function formatMonthLabel(monthKey: string): string {
   return dt.toLocaleDateString("th-TH", {
     month: "long",
     year: "numeric",
-    timeZone: "UTC"
-});
+    timeZone: "UTC",
+  });
 }
 
 function normalizeYear(rawYear: string): string {
@@ -138,9 +138,11 @@ function extractDatesFromOcrText(text: string): string[] {
 
   for (const m of cleaned.matchAll(/\b(20\d{2}|25\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/g)) {
     const y = normalizeYear(m[1]);
-    const mo = m[2].padStart(2, "0");
-    const d = m[3].padStart(2, "0");
-    found.add(`${y}-${mo}-${d}`);
+    const mo = Number(m[2]);
+    const d = Number(m[3]);
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
+      found.add(`${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+    }
   }
 
   for (const m of cleaned.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/g)) {
@@ -148,10 +150,12 @@ function extractDatesFromOcrText(text: string): string[] {
     const b = Number(m[2]);
     const y = normalizeYear(m[3]);
 
-    if (a >= 1 && a <= 31 && b >= 1 && b <= 12) {
+    if (a > 12 && a <= 31 && b >= 1 && b <= 12) {
       found.add(`${y}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`);
-    }
-    if (b >= 1 && b <= 31 && a >= 1 && a <= 12) {
+    } else if (b > 12 && b <= 31 && a >= 1 && a <= 12) {
+      found.add(`${y}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`);
+    } else if (a >= 1 && a <= 12 && b >= 1 && b <= 12) {
+      found.add(`${y}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`);
       found.add(`${y}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`);
     }
   }
@@ -160,16 +164,18 @@ function extractDatesFromOcrText(text: string): string[] {
     /\b([A-Za-z]{3,9}|[ก-์]{1,3}\.[ก-์]{1,3}\.?)\s+(\d{1,2}),?\s+(20\d{2}|25\d{2})\b/g
   )) {
     const mo = MONTH_MAP[m[1].toLowerCase()];
-    if (!mo) continue;
-    found.add(`${normalizeYear(m[3])}-${mo}-${m[2].padStart(2, "0")}`);
+    const d = Number(m[2]);
+    if (!mo || d < 1 || d > 31) continue;
+    found.add(`${normalizeYear(m[3])}-${mo}-${String(d).padStart(2, "0")}`);
   }
 
   for (const m of cleaned.matchAll(
     /\b(\d{1,2})\s+([A-Za-z]{3,9}|[ก-์]{1,3}\.[ก-์]{1,3}\.?)\s+(20\d{2}|25\d{2})\b/g
   )) {
     const mo = MONTH_MAP[m[2].toLowerCase()];
-    if (!mo) continue;
-    found.add(`${normalizeYear(m[3])}-${mo}-${m[1].padStart(2, "0")}`);
+    const d = Number(m[1]);
+    if (!mo || d < 1 || d > 31) continue;
+    found.add(`${normalizeYear(m[3])}-${mo}-${String(d).padStart(2, "0")}`);
   }
 
   return Array.from(found);
@@ -192,8 +198,8 @@ async function verifyImageDateMatchesToday(
     return {
       status: "mismatch",
       detectedDate: dates[0] ?? null,
-      rawText
-};
+      rawText,
+    };
   } finally {
     await worker.terminate();
   }
@@ -205,7 +211,7 @@ export function CheckInRoom({
   setCheckIns,
   session,
   canUploadEvidence = false,
-  onNotify
+  onNotify,
 }: {
   members: Member[];
   checkIns: CheckInRecord[];
@@ -214,7 +220,6 @@ export function CheckInRoom({
   session: UserSession;
   canUploadEvidence?: boolean;
   onNotify: NotifyFn;
-  onAfterArchiveReset?: (payload: { monthKey: string; archive: MonthlyArchiveRecord }) => Promise<void> | void;
 }) {
   const today = getTodayBangkokDate();
   const [selectedMemberId, setSelectedMemberId] = useState<number>(
@@ -225,6 +230,7 @@ export function CheckInRoom({
   const [evidenceDataUrl, setEvidenceDataUrl] = useState<string | undefined>();
   const [evidenceName, setEvidenceName] = useState<string | undefined>();
   const [dateCheck, setDateCheck] = useState<ImageDateCheck>({ status: "idle" });
+  const scanIdRef = useRef(0);
 
   const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
   const canSaveCheckIn = canUploadEvidence && dateCheck.status === "matched";
@@ -237,41 +243,48 @@ export function CheckInRoom({
     if (!canUploadEvidence) {
       onNotify({
         type: "error",
-        text: "กรุณากด Log in ด้วยชื่อในเมืองก่อนจึงจะแนบรูปได้ครับ"
-});
+        text: "กรุณากด Log in ด้วยชื่อในเมืองก่อนจึงจะแนบรูปได้ครับ",
+      });
       return;
     }
 
+    const currentScanId = ++scanIdRef.current;
+
     try {
       const compressed = await compressImageFile(file);
+      if (currentScanId !== scanIdRef.current) return;
+
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
       setDateCheck({ status: "scanning" });
 
       const currentToday = getTodayBangkokDate();
       const verified = await verifyImageDateMatchesToday(compressed.dataUrl, currentToday);
+      if (currentScanId !== scanIdRef.current) return;
+
       setDateCheck(verified);
 
       if (verified.status === "matched") {
         onNotify({
           type: "success",
-          text: `ตรวจวันในรูปผ่านแล้ว (${currentToday}) พร้อมบันทึกเช็คชื่อ`
-});
+          text: `ตรวจวันในรูปผ่านแล้ว (${currentToday}) พร้อมบันทึกเช็คชื่อ`,
+        });
       } else {
         const mismatchDate = "detectedDate" in verified ? verified.detectedDate : null;
         onNotify({
           type: "error",
           text: mismatchDate
             ? `วันในรูป (${mismatchDate}) ไม่ตรงกับวันนี้ (${currentToday}) ระบบจะไม่นับครับ`
-            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องตรงกับ ${currentToday}) ระบบจะไม่นับครับ`
-});
+            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องตรงกับ ${currentToday}) ระบบจะไม่นับครับ`,
+        });
       }
     } catch (err) {
+      if (currentScanId !== scanIdRef.current) return;
       setDateCheck({ status: "idle" });
       onNotify({
         type: "error",
-        text: err instanceof Error ? err.message : "อ่านไฟล์รูปไม่สำเร็จ"
-});
+        text: err instanceof Error ? err.message : "อ่านไฟล์รูปไม่สำเร็จ",
+      });
     }
   };
 
@@ -280,8 +293,8 @@ export function CheckInRoom({
     if (!canUploadEvidence) {
       onNotify({
         type: "error",
-        text: "ต้องเข้าสู่ระบบ (Log in) ก่อนจึงจะส่งรูปเช็คชื่อได้ครับ"
-});
+        text: "ต้องเข้าสู่ระบบ (Log in) ก่อนจึงจะส่งรูปเช็คชื่อได้ครับ",
+      });
       return;
     }
 
@@ -290,8 +303,8 @@ export function CheckInRoom({
     if (!evidenceDataUrl || !verifiedDate || verifiedDate !== currentToday) {
       onNotify({
         type: "error",
-        text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`
-});
+        text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`,
+      });
       return;
     }
 
@@ -309,8 +322,8 @@ export function CheckInRoom({
       evidenceDataUrl,
       evidenceName,
       note: note.trim() || undefined,
-      createdAt: new Date().toISOString()
-};
+      createdAt: new Date().toISOString(),
+    };
 
     setCheckIns((prev) => [newRecord, ...prev]);
     setNote("");
@@ -499,7 +512,7 @@ export function RaidEvidenceRoom({
   setRaidLogs,
   session,
   canUploadEvidence = false,
-  onNotify
+  onNotify,
 }: {
   members: Member[];
   raidLogs: RaidLogRecord[];
@@ -508,7 +521,6 @@ export function RaidEvidenceRoom({
   session: UserSession;
   canUploadEvidence?: boolean;
   onNotify: NotifyFn;
-  onAfterArchiveReset?: (payload: { monthKey: string; archive: MonthlyArchiveRecord }) => Promise<void> | void;
 }) {
   const today = getTodayBangkokDate();
   const [type, setType] = useState<RaidLogRecord["type"]>("Airdrop");
@@ -521,6 +533,7 @@ export function RaidEvidenceRoom({
   const [evidenceDataUrl, setEvidenceDataUrl] = useState<string | undefined>();
   const [evidenceName, setEvidenceName] = useState<string | undefined>();
   const [dateCheck, setDateCheck] = useState<ImageDateCheck>({ status: "idle" });
+  const scanIdRef = useRef(0);
 
   const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
   const canSaveRaid = canUploadEvidence && dateCheck.status === "matched";
@@ -543,41 +556,48 @@ export function RaidEvidenceRoom({
     if (!canUploadEvidence) {
       onNotify({
         type: "error",
-        text: "กรุณากด Log in ด้วยชื่อในเมืองก่อนจึงจะแนบรูปได้ครับ"
-});
+        text: "กรุณากด Log in ด้วยชื่อในเมืองก่อนจึงจะแนบรูปได้ครับ",
+      });
       return;
     }
 
+    const currentScanId = ++scanIdRef.current;
+
     try {
       const compressed = await compressImageFile(file);
+      if (currentScanId !== scanIdRef.current) return;
+
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
       setDateCheck({ status: "scanning" });
 
       const currentToday = getTodayBangkokDate();
       const verified = await verifyImageDateMatchesToday(compressed.dataUrl, currentToday);
+      if (currentScanId !== scanIdRef.current) return;
+
       setDateCheck(verified);
 
       if (verified.status === "matched") {
         onNotify({
           type: "success",
-          text: `ตรวจวันในรูปผ่านแล้ว (${currentToday}) พร้อมบันทึกและนับคะแนน`
-});
+          text: `ตรวจวันในรูปผ่านแล้ว (${currentToday}) พร้อมบันทึกและนับคะแนน`,
+        });
       } else {
         const mismatchDate = "detectedDate" in verified ? verified.detectedDate : null;
         onNotify({
           type: "error",
           text: mismatchDate
             ? `วันในรูป (${mismatchDate}) ไม่ตรงกับวันนี้ (${currentToday}) ระบบจะไม่นับครับ`
-            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องตรงกับ ${currentToday}) ระบบจะไม่นับครับ`
-});
+            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องตรงกับ ${currentToday}) ระบบจะไม่นับครับ`,
+        });
       }
     } catch (err) {
+      if (currentScanId !== scanIdRef.current) return;
       setDateCheck({ status: "idle" });
       onNotify({
         type: "error",
-        text: err instanceof Error ? err.message : "อ่านไฟล์รูปไม่สำเร็จ"
-});
+        text: err instanceof Error ? err.message : "อ่านไฟล์รูปไม่สำเร็จ",
+      });
     }
   };
 
@@ -586,8 +606,8 @@ export function RaidEvidenceRoom({
     if (!canUploadEvidence) {
       onNotify({
         type: "error",
-        text: "ต้องเข้าสู่ระบบ (Log in) ก่อนจึงจะส่งรูปหลักฐานได้ครับ"
-});
+        text: "ต้องเข้าสู่ระบบ (Log in) ก่อนจึงจะส่งรูปหลักฐานได้ครับ",
+      });
       return;
     }
 
@@ -596,8 +616,8 @@ export function RaidEvidenceRoom({
     if (!evidenceDataUrl || !verifiedDate || verifiedDate !== currentToday) {
       onNotify({
         type: "error",
-        text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`
-});
+        text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`,
+      });
       return;
     }
 
@@ -617,8 +637,8 @@ export function RaidEvidenceRoom({
       lootNote: lootNote.trim() || "-",
       evidenceDataUrl,
       evidenceName,
-      createdAt: new Date().toISOString()
-};
+      createdAt: new Date().toISOString(),
+    };
 
     setRaidLogs((prev) => [newLog, ...prev]);
     setLootNote("");
@@ -638,8 +658,8 @@ export function RaidEvidenceRoom({
       Airdrop: 0,
       งัดร้าน: 0,
       งัดธนาคาร: 0,
-      งัดร้านปืน: 0
-};
+      งัดร้านปืน: 0,
+    };
     for (const r of raidLogs) {
       map[r.type] = (map[r.type] || 0) + 1;
     }
@@ -914,7 +934,7 @@ export function RaidEvidenceRoom({
 
 function DateVerifyBanner({
   dateCheck,
-  expectedDate
+  expectedDate,
 }: {
   dateCheck: ImageDateCheck;
   expectedDate: string;
@@ -970,28 +990,32 @@ export function AttendanceSummaryDashboard({
   raidLogs,
   setCheckIns,
   setRaidLogs,
-  archives = [],
+  archives,
   setArchives,
   session,
   onNotify,
-  onAfterArchiveReset
+  onAfterArchiveReset,
 }: {
   members: Member[];
   checkIns: CheckInRecord[];
   raidLogs: RaidLogRecord[];
-  setCheckIns?: React.Dispatch<React.SetStateAction<CheckInRecord[]>>;
-  setRaidLogs?: React.Dispatch<React.SetStateAction<RaidLogRecord[]>>;
-  archives?: MonthlyArchiveRecord[];
-  setArchives?: React.Dispatch<React.SetStateAction<MonthlyArchiveRecord[]>>;
-  session?: UserSession;
-  onNotify?: NotifyFn;
-  onAfterArchiveReset?: (payload: { monthKey: string; archive: MonthlyArchiveRecord }) => Promise<void> | void;
+  setCheckIns: React.Dispatch<React.SetStateAction<CheckInRecord[]>>;
+  setRaidLogs: React.Dispatch<React.SetStateAction<RaidLogRecord[]>>;
+  archives: MonthlyArchiveRecord[];
+  setArchives: React.Dispatch<React.SetStateAction<MonthlyArchiveRecord[]>>;
+  session: UserSession;
+  onNotify: NotifyFn;
+  onAfterArchiveReset?: (payload: {
+    monthKey: string;
+    archive: MonthlyArchiveRecord;
+  }) => Promise<void> | void;
 }) {
   const currentMonth = getCurrentBangkokMonthKey();
   const [selectedMonth, setSelectedMonth] = useState<string>(currentMonth);
   const [activeArchiveId, setActiveArchiveId] = useState<string | null>(null);
+  const [isResetting, setIsResetting] = useState(false);
 
-  const isAdmin = Boolean(session?.authenticated) && session?.role === "Admin";
+  const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
 
   const monthOptions = useMemo(() => {
     const keys = new Set<string>([currentMonth]);
@@ -1022,8 +1046,8 @@ export function AttendanceSummaryDashboard({
       Airdrop: { total: 0, win: 0 },
       งัดร้าน: { total: 0, win: 0 },
       งัดธนาคาร: { total: 0, win: 0 },
-      งัดร้านปืน: { total: 0, win: 0 }
-};
+      งัดร้านปืน: { total: 0, win: 0 },
+    };
     for (const r of filteredRaidLogs) {
       base[r.type].total += 1;
       if (r.result === "ชนะ") base[r.type].win += 1;
@@ -1039,8 +1063,8 @@ export function AttendanceSummaryDashboard({
         Airdrop: 0,
         งัดร้าน: 0,
         งัดธนาคาร: 0,
-        งัดร้านปืน: 0
-};
+        งัดร้านปืน: 0,
+      };
       let winCount = 0;
 
       for (const r of joinedRaids) {
@@ -1056,8 +1080,8 @@ export function AttendanceSummaryDashboard({
         totalRaids: joinedRaids.length,
         winCount,
         score,
-        byType
-};
+        byType,
+      };
     });
 
     return rows.sort(
@@ -1070,7 +1094,7 @@ export function AttendanceSummaryDashboard({
   }, [members, filteredCheckIns, filteredRaidLogs]);
 
   const handleResetMonth = async () => {
-    if (!isAdmin || !setCheckIns || !setRaidLogs) return;
+    if (!isAdmin || isResetting) return;
 
     const targetMonth = selectedMonth === "all" ? currentMonth : selectedMonth;
     const ok = window.confirm(
@@ -1079,64 +1103,69 @@ export function AttendanceSummaryDashboard({
     );
     if (!ok) return;
 
-    const monthCheckIns = checkIns.filter((c) => getMonthKeyFromDate(c.date) === targetMonth);
-    const monthRaids = raidLogs.filter((r) => getMonthKeyFromDate(r.date) === targetMonth);
+    setIsResetting(true);
+    try {
+      const monthCheckIns = checkIns.filter((c) => getMonthKeyFromDate(c.date) === targetMonth);
+      const monthRaids = raidLogs.filter((r) => getMonthKeyFromDate(r.date) === targetMonth);
 
-    const countsByType: Record<RaidLogRecord["type"], number> = {
-      Airdrop: 0,
-      งัดร้าน: 0,
-      งัดธนาคาร: 0,
-      งัดร้านปืน: 0
-};
-    for (const r of monthRaids) {
-      countsByType[r.type] = (countsByType[r.type] || 0) + 1;
-    }
+      const countsByType: Record<RaidLogRecord["type"], number> = {
+        Airdrop: 0,
+        งัดร้าน: 0,
+        งัดธนาคาร: 0,
+        งัดร้านปืน: 0,
+      };
+      for (const r of monthRaids) {
+        countsByType[r.type] = (countsByType[r.type] || 0) + 1;
+      }
 
-    const top3 = members
-      .map((m) => {
-        const cCount = monthCheckIns.filter((c) => c.memberId === m.id).length;
-        const rList = monthRaids.filter((r) => r.participantIds.includes(m.id));
-        return {
-          memberId: m.id,
-          name: m.name,
-          score: cCount + rList.length,
-          checkInCount: cCount,
-          totalRaids: rList.length
-};
-      })
-      .sort((a, b) => b.score - a.score || b.totalRaids - a.totalRaids)
-      .slice(0, 3)
-      .map((item, i) => ({ rank: i + 1, ...item }));
+      const top3 = members
+        .map((m) => {
+          const cCount = monthCheckIns.filter((c) => c.memberId === m.id).length;
+          const rList = monthRaids.filter((r) => r.participantIds.includes(m.id));
+          return {
+            memberId: m.id,
+            name: m.name,
+            score: cCount + rList.length,
+            checkInCount: cCount,
+            totalRaids: rList.length,
+          };
+        })
+        .sort((a, b) => b.score - a.score || b.totalRaids - a.totalRaids)
+        .slice(0, 3)
+        .map((item, i) => ({ rank: i + 1, ...item }));
 
-    const archiveEntry: MonthlyArchiveRecord = {
-      id: `archive-${targetMonth}-${Date.now()}`,
-      monthKey: targetMonth,
-      archivedAt: new Date().toISOString(),
-      archivedBy: session?.role || "Admin",
-      totalCheckIns: monthCheckIns.length,
-      totalRaids: monthRaids.length,
-      countsByType,
-      top3
-};
+      const archiveEntry: MonthlyArchiveRecord = {
+        id: `archive-${targetMonth}-${Date.now()}`,
+        monthKey: targetMonth,
+        archivedAt: new Date().toISOString(),
+        archivedBy: session.role || "Admin",
+        totalCheckIns: monthCheckIns.length,
+        totalRaids: monthRaids.length,
+        countsByType,
+        top3,
+      };
 
-    if (setArchives) {
       setArchives((prev) => [archiveEntry, ...prev]);
+      setCheckIns((prev) => prev.filter((c) => getMonthKeyFromDate(c.date) !== targetMonth));
+      setRaidLogs((prev) => prev.filter((r) => getMonthKeyFromDate(r.date) !== targetMonth));
+      setSelectedMonth(currentMonth);
+      setActiveArchiveId(archiveEntry.id);
+
+      if (onAfterArchiveReset) {
+        await onAfterArchiveReset({ monthKey: targetMonth, archive: archiveEntry });
+      }
+
+      onNotify({
+        type: "success",
+        text: `เก็บประวัติรอบ ${formatMonthLabel(targetMonth)} และรีเซ็ตคะแนนเริ่มรอบใหม่แล้ว`,
+      });
+    } finally {
+      setIsResetting(false);
     }
-
-    setCheckIns((prev) => prev.filter((c) => getMonthKeyFromDate(c.date) !== targetMonth));
-    setRaidLogs((prev) => prev.filter((r) => getMonthKeyFromDate(r.date) !== targetMonth));
-    setSelectedMonth(currentMonth);
-    setActiveArchiveId(archiveEntry.id);
-      if (onAfterArchiveReset) { await onAfterArchiveReset({ monthKey: targetMonth, archive: archiveEntry }); }
-
-    onNotify?.({
-      type: "success",
-      text: `เก็บประวัติรอบ ${formatMonthLabel(targetMonth)} และรีเซ็ตคะแนนเริ่มรอบใหม่แล้ว`
-});
   };
 
   const handleDeleteArchive = (archiveId: string) => {
-    if (!isAdmin || !setArchives) return;
+    if (!isAdmin) return;
     const ok = window.confirm("ต้องการลบรายการคลังประวัติรอบเดือนนี้ใช่ไหม?");
     if (!ok) return;
     setArchives((prev) => prev.filter((a) => a.id !== archiveId));
@@ -1167,13 +1196,14 @@ export function AttendanceSummaryDashboard({
             ))}
           </select>
 
-          {isAdmin && setCheckIns && setRaidLogs && (
+          {isAdmin && (
             <button
               type="button"
+              disabled={isResetting}
               onClick={handleResetMonth}
-              className="rounded-lg border border-red-500/50 bg-red-600/20 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors hover:bg-red-600/35"
+              className="rounded-lg border border-red-500/50 bg-red-600/20 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors hover:bg-red-600/35 disabled:opacity-50"
             >
-              เก็บประวัติ & รีเซ็ตรอบเดือน
+              {isResetting ? "กำลังเก็บประวัติ..." : "เก็บประวัติ & รีเซ็ตรอบเดือน"}
             </button>
           )}
         </div>
@@ -1314,7 +1344,7 @@ export function AttendanceSummaryDashboard({
                       >
                         {isOpen ? "ซ่อน Top 3" : "ดู Top 3"}
                       </button>
-                      {isAdmin && setArchives && (
+                      {isAdmin && (
                         <button
                           type="button"
                           onClick={() => handleDeleteArchive(arc.id)}
