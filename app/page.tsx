@@ -155,12 +155,18 @@ useEffect(() => {
   let active = true;
   const reload = async () => {
     const cloud = await fetchMembersFromCloud();
-    if (active && cloud) setMembers(cloud);
+    if (!active || !cloud) return;
+    setMembers((prev) =>
+      prev.map((m) => {
+        const hit = cloud.find((c) => String(c.id) === String(m.id));
+        return hit ? ({ ...m, is_online: Boolean(hit.is_online) } as typeof m) : m;
+      })
+    );
   };
   reload();
   const unsub = subscribeMembersLive({
-    onInsertOrUpdate: (m) => setMembers((prev) => prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? { ...x, ...m } : x)) : [...prev, m]),
-    onDelete: (id) => setMembers((prev) => prev.filter((x) => x.id !== id)),
+    onInsertOrUpdate: () => { if (active) void reload(); },
+    onDelete: () => { if (active) void reload(); },
     onFallbackReload: reload,
   });
   return () => { active = false; unsub(); };
@@ -211,8 +217,8 @@ useEffect(() => {
     saveUserSession(session);
   }, [isHydrated, session]);
 
-  const mainMembers = members.filter((m) => m.role === "à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡");
-  const subMembers = members.filter((m) => m.role === "à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡");
+  const mainMembers = members.filter((m) => m.role === "ตัวจริง");
+  const subMembers = members.filter((m) => m.role === "ตัวสำรอง");
   const onlineCount = members.filter((m) => m.status === "Online").length;
   const currentMenuLabel = MENU_ITEMS.find((m) => m.id === activeTab)?.label;
 
@@ -246,7 +252,7 @@ useEffect(() => {
       id: Date.now(),
       name: cityName,
       nickname: formData.nickname.trim() || "-",
-      role: formData.role,
+      role: (formData.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง",
       position: formData.position.trim() || (assignedRole === "Admin" ? "Admin" : "Member"),
       status: "Offline",
       dailyHours: 0,
@@ -1658,4 +1664,6 @@ function LoginModal({
     </div>
   );
 }
+
+
 
