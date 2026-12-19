@@ -252,7 +252,7 @@ useEffect(() => {
       id: Date.now(),
       name: cityName,
       nickname: formData.nickname.trim() || "-",
-      role: (formData.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง",
+      role: (String(formData.role) === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง",
       position: formData.position.trim() || (assignedRole === "Admin" ? "Admin" : "Member"),
       status: "Offline",
       dailyHours: 0,
