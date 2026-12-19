@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
-import { cropAndZoomForOcr, type OcrCropPreset } from "@/app/lib/ocrCrop";
+import { cropAndZoomForOcr, cropBottomRightDataUrl, type OcrCropPreset } from "@/app/lib/ocrCrop";
 import {
   Camera,
   CheckCircle2,
@@ -308,6 +308,7 @@ export function CheckInRoom({
 
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
+      void cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).then((c) => setHudCropPreviewUrl(c.dataUrl)).catch(() => {});
       setHudCropPreviewUrl("");
       setDateCheck({ status: "scanning" });
 
@@ -639,6 +640,7 @@ export function RaidEvidenceRoom({
 
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
+      void cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).then((c) => setHudCropPreviewUrl(c.dataUrl)).catch(() => {});
       setHudCropPreviewUrl("");
       setDateCheck({ status: "scanning" });
 
