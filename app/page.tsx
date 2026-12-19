@@ -166,8 +166,17 @@ useEffect(() => {
       return cloud.map((c) => {
         const local = prevMap.get(String(c.id));
         const roleVal = (c.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง";
+        const cloudPinHash = typeof c.pin_hash === "string" && c.pin_hash.length > 0 ? c.pin_hash : undefined;
+        const cloudAccountRole = c.account_role === "Admin" ? "Admin" : "User";
         return local
-          ? ({ ...local, name: String(c.name ?? local.name), role: roleVal, status: c.is_online ? "Online" : "Offline" } as typeof local)
+          ? ({
+              ...local,
+              name: String(c.name ?? local.name),
+              role: roleVal,
+              status: c.is_online ? "Online" : "Offline",
+              pinHash: cloudPinHash ?? local.pinHash,
+              accountRole: cloudAccountRole,
+            } as typeof local)
           : ({
               id: Number(c.id) || Date.now(),
               name: String(c.name ?? ""),
@@ -176,6 +185,8 @@ useEffect(() => {
               position: String((c as Record<string, unknown>).position ?? (c as Record<string, unknown>).role ?? "Member"),
               status: c.is_online ? "Online" : "Offline",
               dailyHours: Number(c.daily_hours ?? 0),
+              pinHash: cloudPinHash,
+              accountRole: cloudAccountRole,
               weeklyHours: Number(c.weekly_hours ?? 0),
               monthlyHours: Number(c.monthly_hours ?? 0),
             } as any);
