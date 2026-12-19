@@ -156,12 +156,26 @@ useEffect(() => {
   const reload = async () => {
     const cloud = await fetchMembersFromCloud();
     if (!active || !cloud) return;
-    setMembers((prev) =>
-      prev.map((m) => {
-        const hit = cloud.find((c) => String(c.id) === String(m.id));
-        return hit ? ({ ...m, is_online: Boolean(hit.is_online) } as typeof m) : m;
-      })
-    );
+    setMembers((prev) => {
+      const prevMap = new Map(prev.map((m) => [String(m.id), m]));
+      return cloud.map((c) => {
+        const local = prevMap.get(String(c.id));
+        const roleVal = (c.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง";
+        return local
+          ? ({ ...local, name: String(c.name ?? local.name), role: roleVal, status: c.is_online ? "Online" : "Offline" } as typeof local)
+          : ({
+              id: Number(c.id) || Date.now(),
+              name: String(c.name ?? ""),
+              nickname: "-",
+              role: roleVal,
+              position: String((c as Record<string, unknown>).position ?? (c as Record<string, unknown>).role ?? "Member"),
+              status: c.is_online ? "Online" : "Offline",
+              dailyHours: Number(c.daily_hours ?? 0),
+              weeklyHours: Number(c.weekly_hours ?? 0),
+              monthlyHours: Number(c.monthly_hours ?? 0),
+            } as any);
+      });
+    });
   };
   reload();
   const unsub = subscribeMembersLive({
