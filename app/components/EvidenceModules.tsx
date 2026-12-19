@@ -274,6 +274,15 @@ function extractHudDateIso(text: string, fallbackYear: string): string | null {
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   return null;
 }
+function formatHudDateLabel(isoDate: string, clockTime = "20:30:59"): string {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return isoDate;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const monthIdx = Number(m[2]) - 1;
+  const monthName = months[monthIdx] ?? m[2];
+  const day = String(Number(m[3]));
+  return `${day} ${monthName}${clockTime ? ` ${clockTime}` : ""}`;
+}
 function extractHudClockTime(rawText: string): string | null {
   const normalized = rawText
     .replace(/[Oo]/g, "0")
