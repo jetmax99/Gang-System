@@ -1,3 +1,4 @@
+﻿import { fetchMembersFromCloud, subscribeMembersLive } from "./lib/membersSync";
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -66,7 +67,7 @@ import { ResourceRoom } from "./components/ResourceRoom";
 type MemberForm = {
   name: string;
   nickname: string;
-  role: "ตัวจริง" | "ตัวสำรอง";
+  role: "à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡" | "à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡";
   position: string;
   pin: string;
 };
@@ -74,7 +75,7 @@ type MemberForm = {
 const INITIAL_FORM: MemberForm = {
   name: "",
   nickname: "",
-  role: "ตัวจริง",
+  role: "à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡",
   position: "",
   pin: "",
 };
@@ -91,13 +92,13 @@ const DEFAULT_ACCOUNT: AccountSettings = {
 };
 
 const MENU_ITEMS = [
-  { id: "members", label: "รายชื่อ", icon: Users },
-  { id: "checkin", label: "เช็คชื่อ", icon: CheckSquare },
-  { id: "leave", label: "ห้องแจ้งลา", icon: CalendarOff },
-  { id: "resources", label: "ทรัพยากร", icon: Package },
-  { id: "airdrop", label: "Dashboard Airdrop & งัดร้าน", icon: Crosshair },
-  { id: "summary", label: "Dashboard สรุป", icon: BarChart3 },
-  { id: "account", label: "รายละเอียดบัญชี", icon: UserCog },
+  { id: "members", label: "à¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­", icon: Users },
+  { id: "checkin", label: "à¹€à¸Šà¹‡à¸„à¸Šà¸·à¹ˆà¸­", icon: CheckSquare },
+  { id: "leave", label: "à¸«à¹‰à¸­à¸‡à¹à¸ˆà¹‰à¸‡à¸¥à¸²", icon: CalendarOff },
+  { id: "resources", label: "à¸—à¸£à¸±à¸žà¸¢à¸²à¸à¸£", icon: Package },
+  { id: "airdrop", label: "Dashboard Airdrop & à¸‡à¸±à¸”à¸£à¹‰à¸²à¸™", icon: Crosshair },
+  { id: "summary", label: "Dashboard à¸ªà¸£à¸¸à¸›", icon: BarChart3 },
+  { id: "account", label: "à¸£à¸²à¸¢à¸¥à¸°à¹€à¸­à¸µà¸¢à¸”à¸šà¸±à¸à¸Šà¸µ", icon: UserCog },
 ];
 
 export default function GangDashboard() {
@@ -150,6 +151,21 @@ export default function GangDashboard() {
   } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
+useEffect(() => {
+  let active = true;
+  const reload = async () => {
+    const cloud = await fetchMembersFromCloud();
+    if (active && cloud) setMembers(cloud);
+  };
+  reload();
+  const unsub = subscribeMembersLive({
+    onInsertOrUpdate: (m) => setMembers((prev) => prev.some((x) => x.id === m.id) ? prev.map((x) => (x.id === m.id ? { ...x, ...m } : x)) : [...prev, m]),
+    onDelete: (id) => setMembers((prev) => prev.filter((x) => x.id !== id)),
+    onFallbackReload: reload,
+  });
+  return () => { active = false; unsub(); };
+}, []);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isAuthenticated = Boolean(session.authenticated);
   const isAdmin = isAuthenticated && session.role === "Admin";
@@ -195,8 +211,8 @@ export default function GangDashboard() {
     saveUserSession(session);
   }, [isHydrated, session]);
 
-  const mainMembers = members.filter((m) => m.role === "ตัวจริง");
-  const subMembers = members.filter((m) => m.role === "ตัวสำรอง");
+  const mainMembers = members.filter((m) => m.role === "à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡");
+  const subMembers = members.filter((m) => m.role === "à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡");
   const onlineCount = members.filter((m) => m.status === "Online").length;
   const currentMenuLabel = MENU_ITEMS.find((m) => m.id === activeTab)?.label;
 
@@ -209,17 +225,17 @@ export default function GangDashboard() {
     if (!cityName) return;
 
     if (!/^\d{4}$/.test(pin)) {
-      alert("กรุณากรอกรหัสผ่าน 4 หลัก (ตัวเลข 0-9) สำหรับเข้ารหัสครับ");
+      alert("à¸à¸£à¸¸à¸“à¸²à¸à¸£à¸­à¸à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™ 4 à¸«à¸¥à¸±à¸ (à¸•à¸±à¸§à¹€à¸¥à¸‚ 0-9) à¸ªà¸³à¸«à¸£à¸±à¸šà¹€à¸‚à¹‰à¸²à¸£à¸«à¸±à¸ªà¸„à¸£à¸±à¸š");
       return;
     }
 
     if (members.some((m) => normalizeCityName(m.name) === normalizeCityName(cityName))) {
-      alert("ชื่อในเมืองนี้มีในระบบแล้ว ไม่สามารถใช้ซ้ำได้ครับ");
+      alert("à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡à¸™à¸µà¹‰à¸¡à¸µà¹ƒà¸™à¸£à¸°à¸šà¸šà¹à¸¥à¹‰à¸§ à¹„à¸¡à¹ˆà¸ªà¸²à¸¡à¸²à¸£à¸–à¹ƒà¸Šà¹‰à¸‹à¹‰à¸³à¹„à¸”à¹‰à¸„à¸£à¸±à¸š");
       return;
     }
 
     if (members.length >= account.maxMembers) {
-      alert(`รายชื่อครบ ${account.maxMembers} คนแล้วครับ`);
+      alert(`à¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­à¸„à¸£à¸š ${account.maxMembers} à¸„à¸™à¹à¸¥à¹‰à¸§à¸„à¸£à¸±à¸š`);
       return;
     }
 
@@ -251,7 +267,7 @@ export default function GangDashboard() {
     setIsAddModalOpen(false);
     setStatusMessage({
       type: "success",
-      text: `ลงทะเบียน ${cityName} สำเร็จ (สิทธิ์: ${assignedRole})`,
+      text: `à¸¥à¸‡à¸—à¸°à¹€à¸šà¸µà¸¢à¸™ ${cityName} à¸ªà¸³à¹€à¸£à¹‡à¸ˆ (à¸ªà¸´à¸—à¸˜à¸´à¹Œ: ${assignedRole})`,
     });
   };
 
@@ -264,21 +280,21 @@ export default function GangDashboard() {
     );
 
     if (!found) {
-      setStatusMessage({ type: "error", text: "ไม่พบชื่อในเมืองนี้ในระบบ" });
+      setStatusMessage({ type: "error", text: "à¹„à¸¡à¹ˆà¸žà¸šà¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡à¸™à¸µà¹‰à¹ƒà¸™à¸£à¸°à¸šà¸š" });
       return;
     }
 
     if (!found.pinHash) {
       setStatusMessage({
         type: "error",
-        text: "บัญชีนี้ยังไม่ได้ตั้งรหัสผ่าน 4 หลัก ให้ Admin ลงทะเบียนใหม่ครับ",
+        text: "à¸šà¸±à¸à¸Šà¸µà¸™à¸µà¹‰à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¹„à¸”à¹‰à¸•à¸±à¹‰à¸‡à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™ 4 à¸«à¸¥à¸±à¸ à¹ƒà¸«à¹‰ Admin à¸¥à¸‡à¸—à¸°à¹€à¸šà¸µà¸¢à¸™à¹ƒà¸«à¸¡à¹ˆà¸„à¸£à¸±à¸š",
       });
       return;
     }
 
     const digest = await hashPin4(pin, found.name);
     if (digest !== found.pinHash) {
-      setStatusMessage({ type: "error", text: "รหัสผ่าน 4 หลักไม่ถูกต้อง" });
+      setStatusMessage({ type: "error", text: "à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™ 4 à¸«à¸¥à¸±à¸à¹„à¸¡à¹ˆà¸–à¸¹à¸à¸•à¹‰à¸­à¸‡" });
       return;
     }
 
@@ -294,13 +310,13 @@ export default function GangDashboard() {
     setIsLoginModalOpen(false);
     setStatusMessage({
       type: "success",
-      text: `เข้าสู่ระบบในชื่อ ${found.name} (สิทธิ์: ${resolvedRole})`,
+      text: `à¹€à¸‚à¹‰à¸²à¸ªà¸¹à¹ˆà¸£à¸°à¸šà¸šà¹ƒà¸™à¸Šà¸·à¹ˆà¸­ ${found.name} (à¸ªà¸´à¸—à¸˜à¸´à¹Œ: ${resolvedRole})`,
     });
   };
 
   const handleLogout = () => {
     setSession({ role: "User", displayName: "Guest", authenticated: false });
-    setStatusMessage({ type: "success", text: "ออกจากระบบแล้ว" });
+    setStatusMessage({ type: "success", text: "à¸­à¸­à¸à¸ˆà¸²à¸à¸£à¸°à¸šà¸šà¹à¸¥à¹‰à¸§" });
   };
 
   const handleDeleteMember = (id: number) => {
@@ -316,7 +332,7 @@ export default function GangDashboard() {
     if (!/^\d{4}$/.test(pin)) {
       setStatusMessage({
         type: "error",
-        text: "กรุณากรอกรหัสผ่านใหม่ 4 หลัก (ตัวเลข 0-9)",
+        text: "à¸à¸£à¸¸à¸“à¸²à¸à¸£à¸­à¸à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™à¹ƒà¸«à¸¡à¹ˆ 4 à¸«à¸¥à¸±à¸ (à¸•à¸±à¸§à¹€à¸¥à¸‚ 0-9)",
       });
       return;
     }
@@ -327,7 +343,7 @@ export default function GangDashboard() {
     );
     setStatusMessage({
       type: "success",
-      text: `รีเซ็ตรหัสผ่าน 4 หลักของ ${resetTarget.name} เรียบร้อยแล้ว`,
+      text: `à¸£à¸µà¹€à¸‹à¹‡à¸•à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™ 4 à¸«à¸¥à¸±à¸à¸‚à¸­à¸‡ ${resetTarget.name} à¹€à¸£à¸µà¸¢à¸šà¸£à¹‰à¸­à¸¢à¹à¸¥à¹‰à¸§`,
     });
     setResetTarget(null);
     setResetPin("");
@@ -341,7 +357,7 @@ export default function GangDashboard() {
     });
     setStatusMessage({
       type: "success",
-      text: "รีเซ็ตการตั้งค่าบัญชีกลับเป็นค่าเริ่มต้นแล้ว",
+      text: "à¸£à¸µà¹€à¸‹à¹‡à¸•à¸à¸²à¸£à¸•à¸±à¹‰à¸‡à¸„à¹ˆà¸²à¸šà¸±à¸à¸Šà¸µà¸à¸¥à¸±à¸šà¹€à¸›à¹‡à¸™à¸„à¹ˆà¸²à¹€à¸£à¸´à¹ˆà¸¡à¸•à¹‰à¸™à¹à¸¥à¹‰à¸§",
     });
   };
 
@@ -349,7 +365,7 @@ export default function GangDashboard() {
     downloadBackupJson(account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs);
     setStatusMessage({
       type: "success",
-      text: "ส่งออกไฟล์สำรอง (.json) เรียบร้อยแล้ว (ไม่รวม base64 รูป)",
+      text: "à¸ªà¹ˆà¸‡à¸­à¸­à¸à¹„à¸Ÿà¸¥à¹Œà¸ªà¸³à¸£à¸­à¸‡ (.json) à¹€à¸£à¸µà¸¢à¸šà¸£à¹‰à¸­à¸¢à¹à¸¥à¹‰à¸§ (à¹„à¸¡à¹ˆà¸£à¸§à¸¡ base64 à¸£à¸¹à¸›)",
     });
   };
 
@@ -389,12 +405,12 @@ export default function GangDashboard() {
       );
       setStatusMessage({
         type: "success",
-        text: `นำเข้าข้อมูลสำเร็จ (${payload.members.length} คน, ทรัพยากร ${payload.resources.length} รายการ)`,
+        text: `à¸™à¸³à¹€à¸‚à¹‰à¸²à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸ªà¸³à¹€à¸£à¹‡à¸ˆ (${payload.members.length} à¸„à¸™, à¸—à¸£à¸±à¸žà¸¢à¸²à¸à¸£ ${payload.resources.length} à¸£à¸²à¸¢à¸à¸²à¸£)`,
       });
     } catch (err) {
       setStatusMessage({
         type: "error",
-        text: err instanceof Error ? err.message : "นำเข้าไฟล์ไม่สำเร็จ",
+        text: err instanceof Error ? err.message : "à¸™à¸³à¹€à¸‚à¹‰à¸²à¹„à¸Ÿà¸¥à¹Œà¹„à¸¡à¹ˆà¸ªà¸³à¹€à¸£à¹‡à¸ˆ",
       });
     }
   };
@@ -402,7 +418,7 @@ export default function GangDashboard() {
   const handleClearAllLocal = () => {
     if (!isAdmin) return;
     const confirmed = window.confirm(
-      "ยืนยันล้างรายชื่อ เช็คชื่อ ใบลา กิจกรรม ทรัพยากร และข้อมูลบัญชีในเครื่องทั้งหมดใช่ไหมครับ?"
+      "à¸¢à¸·à¸™à¸¢à¸±à¸™à¸¥à¹‰à¸²à¸‡à¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­ à¹€à¸Šà¹‡à¸„à¸Šà¸·à¹ˆà¸­ à¹ƒà¸šà¸¥à¸² à¸à¸´à¸ˆà¸à¸£à¸£à¸¡ à¸—à¸£à¸±à¸žà¸¢à¸²à¸à¸£ à¹à¸¥à¸°à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸šà¸±à¸à¸Šà¸µà¹ƒà¸™à¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”à¹ƒà¸Šà¹ˆà¹„à¸«à¸¡à¸„à¸£à¸±à¸š?"
     );
     if (!confirmed) return;
 
@@ -417,7 +433,7 @@ export default function GangDashboard() {
     setSession({ role: "User", displayName: "Guest", authenticated: false });
     setStatusMessage({
       type: "success",
-      text: "ล้างข้อมูลในเครื่องเรียบร้อยแล้ว",
+      text: "à¸¥à¹‰à¸²à¸‡à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¹ƒà¸™à¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡à¹€à¸£à¸µà¸¢à¸šà¸£à¹‰à¸­à¸¢à¹à¸¥à¹‰à¸§",
     });
   };
 
@@ -426,7 +442,7 @@ export default function GangDashboard() {
     if (!supabaseConfig.url.trim() || !supabaseConfig.anonKey.trim()) {
       setStatusMessage({
         type: "error",
-        text: "กรุณากรอก Supabase Project URL และ Anon Key ก่อนครับ",
+        text: "à¸à¸£à¸¸à¸“à¸²à¸à¸£à¸­à¸ Supabase Project URL à¹à¸¥à¸° Anon Key à¸à¹ˆà¸­à¸™à¸„à¸£à¸±à¸š",
       });
       return;
     }
@@ -446,12 +462,12 @@ export default function GangDashboard() {
       );
       setStatusMessage({
         type: "success",
-        text: `อัปโหลดข้อมูลขึ้น Supabase สำเร็จ (Room: ${supabaseConfig.roomId || "default-gang"})`,
+        text: `à¸­à¸±à¸›à¹‚à¸«à¸¥à¸”à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸‚à¸¶à¹‰à¸™ Supabase à¸ªà¸³à¹€à¸£à¹‡à¸ˆ (Room: ${supabaseConfig.roomId || "default-gang"})`,
       });
     } catch (err) {
       setStatusMessage({
         type: "error",
-        text: err instanceof Error ? err.message : "อัปโหลดขึ้นคลาวด์ไม่สำเร็จ",
+        text: err instanceof Error ? err.message : "à¸­à¸±à¸›à¹‚à¸«à¸¥à¸”à¸‚à¸¶à¹‰à¸™à¸„à¸¥à¸²à¸§à¸”à¹Œà¹„à¸¡à¹ˆà¸ªà¸³à¹€à¸£à¹‡à¸ˆ",
       });
     } finally {
       setIsSyncing(false);
@@ -463,7 +479,7 @@ export default function GangDashboard() {
     if (!supabaseConfig.url.trim() || !supabaseConfig.anonKey.trim()) {
       setStatusMessage({
         type: "error",
-        text: "กรุณากรอก Supabase Project URL และ Anon Key ก่อนครับ",
+        text: "à¸à¸£à¸¸à¸“à¸²à¸à¸£à¸­à¸ Supabase Project URL à¹à¸¥à¸° Anon Key à¸à¹ˆà¸­à¸™à¸„à¸£à¸±à¸š",
       });
       return;
     }
@@ -475,7 +491,7 @@ export default function GangDashboard() {
       if (!payload) {
         setStatusMessage({
           type: "error",
-          text: "ไม่พบข้อมูลสำรองของ Room ID นี้ใน Supabase",
+          text: "à¹„à¸¡à¹ˆà¸žà¸šà¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸ªà¸³à¸£à¸­à¸‡à¸‚à¸­à¸‡ Room ID à¸™à¸µà¹‰à¹ƒà¸™ Supabase",
         });
         return;
       }
@@ -508,12 +524,12 @@ export default function GangDashboard() {
       );
       setStatusMessage({
         type: "success",
-        text: `ดึงข้อมูลจาก Supabase สำเร็จ (${payload.members.length} คน, ทรัพยากร ${payload.resources.length} รายการ)`,
+        text: `à¸”à¸¶à¸‡à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸ˆà¸²à¸ Supabase à¸ªà¸³à¹€à¸£à¹‡à¸ˆ (${payload.members.length} à¸„à¸™, à¸—à¸£à¸±à¸žà¸¢à¸²à¸à¸£ ${payload.resources.length} à¸£à¸²à¸¢à¸à¸²à¸£)`,
       });
     } catch (err) {
       setStatusMessage({
         type: "error",
-        text: err instanceof Error ? err.message : "ดึงข้อมูลจากคลาวด์ไม่สำเร็จ",
+        text: err instanceof Error ? err.message : "à¸”à¸¶à¸‡à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸ˆà¸²à¸à¸„à¸¥à¸²à¸§à¸”à¹Œà¹„à¸¡à¹ˆà¸ªà¸³à¹€à¸£à¹‡à¸ˆ",
       });
     } finally {
       setIsSyncing(false);
@@ -567,7 +583,7 @@ export default function GangDashboard() {
                 {account.hqTitle || "GANG HQ"}
               </h2>
               <p className="text-xs text-zinc-400">
-                สมาชิก {members.length} / {account.maxMembers} คน
+                à¸ªà¸¡à¸²à¸Šà¸´à¸ {members.length} / {account.maxMembers} à¸„à¸™
               </p>
             </div>
           </div>
@@ -602,15 +618,15 @@ export default function GangDashboard() {
             <div>
               <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
               <p className="mt-1 text-sm text-zinc-400">
-                จัดการข้อมูลและติดตามสถิติของสมาชิกแก๊งแบบเรียลไทม์
+                à¸ˆà¸±à¸”à¸à¸²à¸£à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¹à¸¥à¸°à¸•à¸´à¸”à¸•à¸²à¸¡à¸ªà¸–à¸´à¸•à¸´à¸‚à¸­à¸‡à¸ªà¸¡à¸²à¸Šà¸´à¸à¹à¸à¹Šà¸‡à¹à¸šà¸šà¹€à¸£à¸µà¸¢à¸¥à¹„à¸—à¸¡à¹Œ
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3 text-sm">
               <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2">
-                <span className="text-xs text-zinc-400">ผู้ใช้:</span>
+                <span className="text-xs text-zinc-400">à¸œà¸¹à¹‰à¹ƒà¸Šà¹‰:</span>
                 <span className="text-xs font-semibold text-white">
-                  {isAuthenticated ? `${session.displayName} (${session.role})` : "ยังไม่ได้ล็อกอิน"}
+                  {isAuthenticated ? `${session.displayName} (${session.role})` : "à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¹„à¸”à¹‰à¸¥à¹‡à¸­à¸à¸­à¸´à¸™"}
                 </span>
                 {isAuthenticated ? (
                   <button
@@ -619,7 +635,7 @@ export default function GangDashboard() {
                     className="ml-1 inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700"
                   >
                     <LogOut className="h-3 w-3" />
-                    <span>ออก</span>
+                    <span>à¸­à¸­à¸</span>
                   </button>
                 ) : (
                   <button
@@ -636,7 +652,7 @@ export default function GangDashboard() {
               <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                 <span>
-                  ออนไลน์: {onlineCount} / {members.length}
+                  à¸­à¸­à¸™à¹„à¸¥à¸™à¹Œ: {onlineCount} / {members.length}
                 </span>
               </div>
 
@@ -647,7 +663,7 @@ export default function GangDashboard() {
                   className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-medium text-white transition-colors hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500"
                 >
                   <Plus className="h-4 w-4" />
-                  <span>เพิ่มสมาชิก (Register)</span>
+                  <span>à¹€à¸žà¸´à¹ˆà¸¡à¸ªà¸¡à¸²à¸Šà¸´à¸ (Register)</span>
                 </button>
               )}
             </div>
@@ -671,25 +687,25 @@ export default function GangDashboard() {
                 <StatCard
                   icon={<Users className="h-6 w-6" />}
                   iconClass="bg-blue-500/10 text-blue-400"
-                  label="ตัวจริง"
-                  value={`${mainMembers.length} คน`}
+                  label="à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡"
+                  value={`${mainMembers.length} à¸„à¸™`}
                 />
                 <StatCard
                   icon={<Activity className="h-6 w-6" />}
                   iconClass="bg-amber-500/10 text-amber-400"
-                  label="ตัวสำรอง"
-                  value={`${subMembers.length} คน`}
+                  label="à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡"
+                  value={`${subMembers.length} à¸„à¸™`}
                 />
                 <StatCard
                   icon={<Clock className="h-6 w-6" />}
                   iconClass="bg-emerald-500/10 text-emerald-400"
-                  label={`รวมทั้งหมด (สูงสุด ${account.maxMembers})`}
-                  value={`${members.length} / ${account.maxMembers} คน`}
+                  label={`à¸£à¸§à¸¡à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸” (à¸ªà¸¹à¸‡à¸ªà¸¸à¸” ${account.maxMembers})`}
+                  value={`${members.length} / ${account.maxMembers} à¸„à¸™`}
                 />
               </div>
 
               <MemberSection
-                title="รายชื่อตัวจริง"
+                title="à¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡"
                 data={mainMembers}
                 badgeColor="border-red-500/30 bg-red-500/20 text-red-400"
                 canDelete={isAdmin}
@@ -701,7 +717,7 @@ export default function GangDashboard() {
               />
 
               <MemberSection
-                title="รายชื่อตัวสำรอง"
+                title="à¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡"
                 data={subMembers}
                 badgeColor="border-amber-500/30 bg-amber-500/20 text-amber-400"
                 canDelete={isAdmin}
@@ -786,7 +802,7 @@ export default function GangDashboard() {
                     try {
                       (setStatusMessage as (v: unknown) => void)({
                         type: "error",
-                        text: err instanceof Error ? err.message : "ซิงก์การรีเซ็ตขึ้น Supabase ไม่สำเร็จ",
+                        text: err instanceof Error ? err.message : "à¸‹à¸´à¸‡à¸à¹Œà¸à¸²à¸£à¸£à¸µà¹€à¸‹à¹‡à¸•à¸‚à¸¶à¹‰à¸™ Supabase à¹„à¸¡à¹ˆà¸ªà¸³à¹€à¸£à¹‡à¸ˆ",
                       });
                     } catch {}
                   }
@@ -810,10 +826,10 @@ export default function GangDashboard() {
               )}
 
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 text-sm text-zinc-300">
-                <h3 className="text-lg font-bold text-white">สถานะสิทธิ์ปัจจุบัน</h3>
+                <h3 className="text-lg font-bold text-white">à¸ªà¸–à¸²à¸™à¸°à¸ªà¸´à¸—à¸˜à¸´à¹Œà¸›à¸±à¸ˆà¸ˆà¸¸à¸šà¸±à¸™</h3>
                 <p className="mt-1 text-zinc-400">
-                  สิทธิ์ Admin ถูกกำหนดตายตัวเฉพาะ <strong>Semi Gardos</strong> และ{" "}
-                  <strong>Hunter Ghost</strong> เท่านั้น (ตัดสินตอน Register/Login ด้วยชื่อในเมือง + PIN 4 หลัก)
+                  à¸ªà¸´à¸—à¸˜à¸´à¹Œ Admin à¸–à¸¹à¸à¸à¸³à¸«à¸™à¸”à¸•à¸²à¸¢à¸•à¸±à¸§à¹€à¸‰à¸žà¸²à¸° <strong>Semi Gardos</strong> à¹à¸¥à¸°{" "}
+                  <strong>Hunter Ghost</strong> à¹€à¸—à¹ˆà¸²à¸™à¸±à¹‰à¸™ (à¸•à¸±à¸”à¸ªà¸´à¸™à¸•à¸­à¸™ Register/Login à¸”à¹‰à¸§à¸¢à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡ + PIN 4 à¸«à¸¥à¸±à¸)
                 </p>
               </div>
 
@@ -871,7 +887,7 @@ export default function GangDashboard() {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
             <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
-              <h3 className="text-lg font-bold text-white">รีเซ็ตรหัส PIN 4 หลัก</h3>
+              <h3 className="text-lg font-bold text-white">à¸£à¸µà¹€à¸‹à¹‡à¸•à¸£à¸«à¸±à¸ª PIN 4 à¸«à¸¥à¸±à¸</h3>
               <button
                 type="button"
                 onClick={() => {
@@ -886,10 +902,10 @@ export default function GangDashboard() {
 
             <form onSubmit={handleResetMemberPin} className="space-y-4 p-6">
               <p className="text-sm text-zinc-300">
-                สมาชิก: <strong className="text-white">{resetTarget.name}</strong>
+                à¸ªà¸¡à¸²à¸Šà¸´à¸: <strong className="text-white">{resetTarget.name}</strong>
               </p>
               <div>
-                <label className="mb-1.5 block text-sm text-zinc-400">รหัสผ่านใหม่ 4 หลัก</label>
+                <label className="mb-1.5 block text-sm text-zinc-400">à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™à¹ƒà¸«à¸¡à¹ˆ 4 à¸«à¸¥à¸±à¸</label>
                 <input
                   type="password"
                   inputMode="numeric"
@@ -913,13 +929,13 @@ export default function GangDashboard() {
                   }}
                   className="rounded-lg bg-zinc-800 px-4 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
                 >
-                  ยกเลิก
+                  à¸¢à¸à¹€à¸¥à¸´à¸
                 </button>
                 <button
                   type="submit"
                   className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500"
                 >
-                  บันทึกรหัสใหม่
+                  à¸šà¸±à¸™à¸—à¸¶à¸à¸£à¸«à¸±à¸ªà¹ƒà¸«à¸¡à¹ˆ
                 </button>
               </div>
             </form>
@@ -974,10 +990,10 @@ function AccountPanel({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
         <div>
           <label className="block text-sm font-medium text-white">
-            จำนวนสมาชิกสูงสุดในแก๊ง
+            à¸ˆà¸³à¸™à¸§à¸™à¸ªà¸¡à¸²à¸Šà¸´à¸à¸ªà¸¹à¸‡à¸ªà¸¸à¸”à¹ƒà¸™à¹à¸à¹Šà¸‡
           </label>
           <p className="mt-0.5 text-xs text-zinc-400">
-            ปรับเพิ่ม-ลดได้ทันที (ขั้นต่ำตามจำนวนสมาชิกปัจจุบัน {minMembers} คน)
+            à¸›à¸£à¸±à¸šà¹€à¸žà¸´à¹ˆà¸¡-à¸¥à¸”à¹„à¸”à¹‰à¸—à¸±à¸™à¸—à¸µ (à¸‚à¸±à¹‰à¸™à¸•à¹ˆà¸³à¸•à¸²à¸¡à¸ˆà¸³à¸™à¸§à¸™à¸ªà¸¡à¸²à¸Šà¸´à¸à¸›à¸±à¸ˆà¸ˆà¸¸à¸šà¸±à¸™ {minMembers} à¸„à¸™)
           </p>
         </div>
 
@@ -1013,7 +1029,7 @@ function AccountPanel({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1.5 block text-sm text-zinc-400">ชื่อแก๊ง (คำนำหน้า)</label>
+          <label className="mb-1.5 block text-sm text-zinc-400">à¸Šà¸·à¹ˆà¸­à¹à¸à¹Šà¸‡ (à¸„à¸³à¸™à¸³à¸«à¸™à¹‰à¸²)</label>
           <input
             type="text"
             disabled={!isAdmin}
@@ -1024,7 +1040,7 @@ function AccountPanel({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm text-zinc-400">ชื่อแก๊ง (คำเน้นสีแดง)</label>
+          <label className="mb-1.5 block text-sm text-zinc-400">à¸Šà¸·à¹ˆà¸­à¹à¸à¹Šà¸‡ (à¸„à¸³à¹€à¸™à¹‰à¸™à¸ªà¸µà¹à¸”à¸‡)</label>
           <input
             type="text"
             disabled={!isAdmin}
@@ -1035,7 +1051,7 @@ function AccountPanel({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm text-zinc-400">ชื่อหัวเมนูซ้ายมือ (HQ)</label>
+          <label className="mb-1.5 block text-sm text-zinc-400">à¸Šà¸·à¹ˆà¸­à¸«à¸±à¸§à¹€à¸¡à¸™à¸¹à¸‹à¹‰à¸²à¸¢à¸¡à¸·à¸­ (HQ)</label>
           <input
             type="text"
             disabled={!isAdmin}
@@ -1046,7 +1062,7 @@ function AccountPanel({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm text-zinc-400">ข้อความท้ายเมนูซ้ายมือ</label>
+          <label className="mb-1.5 block text-sm text-zinc-400">à¸‚à¹‰à¸­à¸„à¸§à¸²à¸¡à¸—à¹‰à¸²à¸¢à¹€à¸¡à¸™à¸¹à¸‹à¹‰à¸²à¸¢à¸¡à¸·à¸­</label>
           <input
             type="text"
             disabled={!isAdmin}
@@ -1057,7 +1073,7 @@ function AccountPanel({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm text-zinc-400">ชื่อผู้ดูแลบัญชี</label>
+          <label className="mb-1.5 block text-sm text-zinc-400">à¸Šà¸·à¹ˆà¸­à¸œà¸¹à¹‰à¸”à¸¹à¹à¸¥à¸šà¸±à¸à¸Šà¸µ</label>
           <input
             type="text"
             disabled={!isAdmin}
@@ -1068,11 +1084,11 @@ function AccountPanel({
         </div>
 
         <div>
-          <label className="mb-1.5 block text-sm text-zinc-400">Discord / ช่องทางติดต่อ</label>
+          <label className="mb-1.5 block text-sm text-zinc-400">Discord / à¸Šà¹ˆà¸­à¸‡à¸—à¸²à¸‡à¸•à¸´à¸”à¸•à¹ˆà¸­</label>
           <input
             type="text"
             disabled={!isAdmin}
-            placeholder="เช่น username"
+            placeholder="à¹€à¸Šà¹ˆà¸™ username"
             value={account.discordTag}
             onChange={(e) => setAccount({ ...account, discordTag: e.target.value })}
             className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-60"
@@ -1081,11 +1097,11 @@ function AccountPanel({
       </div>
 
       <div>
-        <label className="mb-1.5 block text-sm text-zinc-400">หมายเหตุ</label>
+        <label className="mb-1.5 block text-sm text-zinc-400">à¸«à¸¡à¸²à¸¢à¹€à¸«à¸•à¸¸</label>
         <textarea
           rows={3}
           disabled={!isAdmin}
-          placeholder="บันทึกข้อมูลเพิ่มเติมของบัญชีหรือแก๊ง"
+          placeholder="à¸šà¸±à¸™à¸—à¸¶à¸à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¹€à¸žà¸´à¹ˆà¸¡à¹€à¸•à¸´à¸¡à¸‚à¸­à¸‡à¸šà¸±à¸à¸Šà¸µà¸«à¸£à¸·à¸­à¹à¸à¹Šà¸‡"
           value={account.note}
           onChange={(e) => setAccount({ ...account, note: e.target.value })}
           className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-60"
@@ -1095,7 +1111,7 @@ function AccountPanel({
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <div className="flex items-center gap-2 text-xs text-emerald-400">
           <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span>บันทึกอัตโนมัติลง LocalStorage แบบเรียลไทม์ (ไม่เก็บรูป base64)</span>
+          <span>à¸šà¸±à¸™à¸—à¸¶à¸à¸­à¸±à¸•à¹‚à¸™à¸¡à¸±à¸•à¸´à¸¥à¸‡ LocalStorage à¹à¸šà¸šà¹€à¸£à¸µà¸¢à¸¥à¹„à¸—à¸¡à¹Œ (à¹„à¸¡à¹ˆà¹€à¸à¹‡à¸šà¸£à¸¹à¸› base64)</span>
         </div>
 
         {isAdmin && (
@@ -1105,7 +1121,7 @@ function AccountPanel({
             className="inline-flex items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-700"
           >
             <RotateCcw className="h-4 w-4" />
-            <span>รีเซ็ตค่าเริ่มต้น</span>
+            <span>à¸£à¸µà¹€à¸‹à¹‡à¸•à¸„à¹ˆà¸²à¹€à¸£à¸´à¹ˆà¸¡à¸•à¹‰à¸™</span>
           </button>
         )}
       </div>
@@ -1130,7 +1146,7 @@ function BackupPanel({
     <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
       <div className="flex items-center gap-2.5">
         <Database className="h-5 w-5 text-red-400" />
-        <h3 className="text-lg font-bold text-white">สำรองและกู้คืนข้อมูล (JSON)</h3>
+        <h3 className="text-lg font-bold text-white">à¸ªà¸³à¸£à¸­à¸‡à¹à¸¥à¸°à¸à¸¹à¹‰à¸„à¸·à¸™à¸‚à¹‰à¸­à¸¡à¸¹à¸¥ (JSON)</h3>
       </div>
 
       <input
@@ -1148,7 +1164,7 @@ function BackupPanel({
           className="inline-flex items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
         >
           <Download className="h-4 w-4" />
-          <span>ส่งออก JSON</span>
+          <span>à¸ªà¹ˆà¸‡à¸­à¸­à¸ JSON</span>
         </button>
 
         {isAdmin && (
@@ -1159,7 +1175,7 @@ function BackupPanel({
               className="inline-flex items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700"
             >
               <Upload className="h-4 w-4" />
-              <span>นำเข้า JSON</span>
+              <span>à¸™à¸³à¹€à¸‚à¹‰à¸² JSON</span>
             </button>
 
             <button
@@ -1168,7 +1184,7 @@ function BackupPanel({
               className="inline-flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-300 transition-colors hover:bg-red-500/20"
             >
               <Trash2 className="h-4 w-4" />
-              <span>ล้างข้อมูลในเครื่อง</span>
+              <span>à¸¥à¹‰à¸²à¸‡à¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¹ƒà¸™à¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡</span>
             </button>
           </>
         )}
@@ -1196,9 +1212,9 @@ function SupabasePanel({
     <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-white">ซิงก์ข้อมูลบนคลาวด์ (Supabase)</h3>
+          <h3 className="text-lg font-bold text-white">à¸‹à¸´à¸‡à¸à¹Œà¸‚à¹‰à¸­à¸¡à¸¹à¸¥à¸šà¸™à¸„à¸¥à¸²à¸§à¸”à¹Œ (Supabase)</h3>
           <p className="text-sm text-zinc-400">
-            ใช้ตาราง `gang_backups` และ Bucket `gang-evidence` สำหรับรูปหลักฐานหลังบ้าน
+            à¹ƒà¸Šà¹‰à¸•à¸²à¸£à¸²à¸‡ `gang_backups` à¹à¸¥à¸° Bucket `gang-evidence` à¸ªà¸³à¸«à¸£à¸±à¸šà¸£à¸¹à¸›à¸«à¸¥à¸±à¸à¸à¸²à¸™à¸«à¸¥à¸±à¸‡à¸šà¹‰à¸²à¸™
           </p>
         </div>
 
@@ -1210,7 +1226,7 @@ function SupabasePanel({
             onChange={(e) => setConfig({ ...config, enabled: e.target.checked })}
             className="h-4 w-4 accent-red-600"
           />
-          <span>เปิดใช้งานคลาวด์</span>
+          <span>à¹€à¸›à¸´à¸”à¹ƒà¸Šà¹‰à¸‡à¸²à¸™à¸„à¸¥à¸²à¸§à¸”à¹Œ</span>
         </label>
       </div>
 
@@ -1262,7 +1278,7 @@ function SupabasePanel({
               className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:opacity-50"
             >
               <CloudUpload className="h-4 w-4" />
-              <span>{isSyncing ? "กำลังซิงก์..." : "อัปโหลดขึ้นคลาวด์ (Push)"}</span>
+              <span>{isSyncing ? "à¸à¸³à¸¥à¸±à¸‡à¸‹à¸´à¸‡à¸à¹Œ..." : "à¸­à¸±à¸›à¹‚à¸«à¸¥à¸”à¸‚à¸¶à¹‰à¸™à¸„à¸¥à¸²à¸§à¸”à¹Œ (Push)"}</span>
             </button>
 
             <button
@@ -1272,7 +1288,7 @@ function SupabasePanel({
               className="inline-flex items-center gap-2 rounded-lg bg-zinc-800 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-zinc-700 disabled:opacity-50"
             >
               <CloudDownload className="h-4 w-4" />
-              <span>{isSyncing ? "กำลังซิงก์..." : "ดึงจากคลาวด์ (Pull)"}</span>
+              <span>{isSyncing ? "à¸à¸³à¸¥à¸±à¸‡à¸‹à¸´à¸‡à¸à¹Œ..." : "à¸”à¸¶à¸‡à¸ˆà¸²à¸à¸„à¸¥à¸²à¸§à¸”à¹Œ (Pull)"}</span>
             </button>
           </>
         )}
@@ -1340,28 +1356,28 @@ function MemberSection({
       <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${badgeColor}`}>
-          {data.length} คน
+          {data.length} à¸„à¸™
         </span>
       </div>
 
       <div className="overflow-x-auto">
         {data.length === 0 ? (
           <div className="px-6 py-10 text-center text-sm text-zinc-500">
-            ยังไม่มีรายชื่อในหมวดนี้
+            à¸¢à¸±à¸‡à¹„à¸¡à¹ˆà¸¡à¸µà¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¸«à¸¡à¸§à¸”à¸™à¸µà¹‰
           </div>
         ) : (
           <table className="w-full text-left text-sm">
             <thead className="border-b border-zinc-800 bg-zinc-950/60 text-xs uppercase text-zinc-400">
               <tr>
                 <th className="px-6 py-3">#</th>
-                <th className="px-6 py-3">ชื่อในเมือง / นามแฝง</th>
-                <th className="px-6 py-3">สิทธิ์</th>
-                <th className="px-6 py-3">ตำแหน่ง</th>
-                <th className="px-6 py-3">สถานะ</th>
-                <th className="px-6 py-3 text-right">ออนรายวัน</th>
-                <th className="px-6 py-3 text-right">ออนรายอาทิตย์</th>
-                <th className="px-6 py-3 text-right">ออนรายเดือน</th>
-                {canDelete && <th className="px-6 py-3 text-center">จัดการ</th>}
+                <th className="px-6 py-3">à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡ / à¸™à¸²à¸¡à¹à¸à¸‡</th>
+                <th className="px-6 py-3">à¸ªà¸´à¸—à¸˜à¸´à¹Œ</th>
+                <th className="px-6 py-3">à¸•à¸³à¹à¸«à¸™à¹ˆà¸‡</th>
+                <th className="px-6 py-3">à¸ªà¸–à¸²à¸™à¸°</th>
+                <th className="px-6 py-3 text-right">à¸­à¸­à¸™à¸£à¸²à¸¢à¸§à¸±à¸™</th>
+                <th className="px-6 py-3 text-right">à¸­à¸­à¸™à¸£à¸²à¸¢à¸­à¸²à¸—à¸´à¸•à¸¢à¹Œ</th>
+                <th className="px-6 py-3 text-right">à¸­à¸­à¸™à¸£à¸²à¸¢à¹€à¸”à¸·à¸­à¸™</th>
+                {canDelete && <th className="px-6 py-3 text-center">à¸ˆà¸±à¸”à¸à¸²à¸£</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/60">
@@ -1390,13 +1406,13 @@ function MemberSection({
                       <StatusBadge status={member.status} />
                     </td>
                     <td className="px-6 py-3.5 text-right text-zinc-300">
-                      {member.dailyHours} ชม.
+                      {member.dailyHours} à¸Šà¸¡.
                     </td>
                     <td className="px-6 py-3.5 text-right text-zinc-300">
-                      {member.weeklyHours} ชม.
+                      {member.weeklyHours} à¸Šà¸¡.
                     </td>
                     <td className="px-6 py-3.5 text-right font-medium text-white">
-                      {member.monthlyHours} ชม.
+                      {member.monthlyHours} à¸Šà¸¡.
                     </td>
                     {canDelete && (
                       <td className="px-6 py-3.5 text-center">
@@ -1405,14 +1421,14 @@ function MemberSection({
                             type="button"
                             onClick={() => onResetPin(member)}
                             className="rounded-md px-2 py-1 text-xs text-amber-300 transition-colors hover:bg-amber-500/10"
-                            title="รีเซ็ตรหัส PIN 4 หลัก"
+                            title="à¸£à¸µà¹€à¸‹à¹‡à¸•à¸£à¸«à¸±à¸ª PIN 4 à¸«à¸¥à¸±à¸"
                           >
-                            รีเซ็ต PIN
+                            à¸£à¸µà¹€à¸‹à¹‡à¸• PIN
                           </button>
                           <button
                             onClick={() => onDelete(member.id)}
                             className="rounded-md p-1.5 text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-400"
-                            title="ลบรายชื่อ"
+                            title="à¸¥à¸šà¸£à¸²à¸¢à¸Šà¸·à¹ˆà¸­"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1453,7 +1469,7 @@ function AddMemberModal({
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
-          <h3 className="text-lg font-bold text-white">เพิ่มสมาชิก (Register)</h3>
+          <h3 className="text-lg font-bold text-white">à¹€à¸žà¸´à¹ˆà¸¡à¸ªà¸¡à¸²à¸Šà¸´à¸ (Register)</h3>
           <button onClick={onClose} className="text-zinc-400 transition-colors hover:text-white">
             <X className="h-5 w-5" />
           </button>
@@ -1462,12 +1478,12 @@ function AddMemberModal({
         <form onSubmit={onSubmit} className="space-y-4 p-6">
           <div>
             <label className="mb-1.5 block text-sm text-zinc-400">
-              ชื่อในเมือง (Username) *
+              à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡ (Username) *
             </label>
             <input
               type="text"
               required
-              placeholder="เช่น Semi Gardos หรือ Hunter Ghost"
+              placeholder="à¹€à¸Šà¹ˆà¸™ Semi Gardos à¸«à¸£à¸·à¸­ Hunter Ghost"
               value={formData.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
               className={`w-full rounded-lg border bg-zinc-950 px-3.5 py-2.5 text-white focus:outline-none ${
@@ -1478,11 +1494,11 @@ function AddMemberModal({
             />
             {isDuplicateName ? (
               <p className="mt-1 text-xs font-medium text-red-400">
-                ชื่อในเมืองนี้มีในระบบแล้ว ไม่สามารถใช้ซ้ำได้
+                à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡à¸™à¸µà¹‰à¸¡à¸µà¹ƒà¸™à¸£à¸°à¸šà¸šà¹à¸¥à¹‰à¸§ à¹„à¸¡à¹ˆà¸ªà¸²à¸¡à¸²à¸£à¸–à¹ƒà¸Šà¹‰à¸‹à¹‰à¸³à¹„à¸”à¹‰
               </p>
             ) : (
               <p className="mt-1 text-xs text-zinc-500">
-                สิทธิ์ที่จะได้รับ:{" "}
+                à¸ªà¸´à¸—à¸˜à¸´à¹Œà¸—à¸µà¹ˆà¸ˆà¸°à¹„à¸”à¹‰à¸£à¸±à¸š:{" "}
                 <strong className={previewRole === "Admin" ? "text-red-400" : "text-zinc-300"}>
                   {previewRole}
                 </strong>
@@ -1492,7 +1508,7 @@ function AddMemberModal({
 
           <div>
             <label className="mb-1.5 block text-sm text-zinc-400">
-              รหัสผ่าน 4 หลัก (เข้ารหัส SHA-256) *
+              à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™ 4 à¸«à¸¥à¸±à¸ (à¹€à¸‚à¹‰à¸²à¸£à¸«à¸±à¸ª SHA-256) *
             </label>
             <input
               type="password"
@@ -1510,10 +1526,10 @@ function AddMemberModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm text-zinc-400">ชื่อเล่น / นามแฝง</label>
+            <label className="mb-1.5 block text-sm text-zinc-400">à¸Šà¸·à¹ˆà¸­à¹€à¸¥à¹ˆà¸™ / à¸™à¸²à¸¡à¹à¸à¸‡</label>
             <input
               type="text"
-              placeholder="เช่น ชาย"
+              placeholder="à¹€à¸Šà¹ˆà¸™ à¸Šà¸²à¸¢"
               value={formData.nickname}
               onChange={(e) => setFormData({ ...formData, nickname: e.target.value })}
               className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none"
@@ -1522,7 +1538,7 @@ function AddMemberModal({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="mb-1.5 block text-sm text-zinc-400">ประเภท</label>
+              <label className="mb-1.5 block text-sm text-zinc-400">à¸›à¸£à¸°à¹€à¸ à¸—</label>
               <select
                 value={formData.role}
                 onChange={(e) =>
@@ -1530,16 +1546,16 @@ function AddMemberModal({
                 }
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none"
               >
-                <option value="ตัวจริง">ตัวจริง</option>
-                <option value="ตัวสำรอง">ตัวสำรอง</option>
+                <option value="à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡">à¸•à¸±à¸§à¸ˆà¸£à¸´à¸‡</option>
+                <option value="à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡">à¸•à¸±à¸§à¸ªà¸³à¸£à¸­à¸‡</option>
               </select>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm text-zinc-400">ตำแหน่ง</label>
+              <label className="mb-1.5 block text-sm text-zinc-400">à¸•à¸³à¹à¸«à¸™à¹ˆà¸‡</label>
               <input
                 type="text"
-                placeholder="เช่น Boss, Fighter"
+                placeholder="à¹€à¸Šà¹ˆà¸™ Boss, Fighter"
                 value={formData.position}
                 onChange={(e) => setFormData({ ...formData, position: e.target.value })}
                 className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none"
@@ -1553,14 +1569,14 @@ function AddMemberModal({
               onClick={onClose}
               className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-700"
             >
-              ยกเลิก
+              à¸¢à¸à¹€à¸¥à¸´à¸
             </button>
             <button
               type="submit"
               disabled={isDuplicateName}
               className="rounded-lg bg-red-600 px-5 py-2 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
             >
-              ลงทะเบียน
+              à¸¥à¸‡à¸—à¸°à¹€à¸šà¸µà¸¢à¸™
             </button>
           </div>
         </form>
@@ -1588,7 +1604,7 @@ function LoginModal({
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
-          <h3 className="text-lg font-bold text-white">เข้าสู่ระบบสมาชิก</h3>
+          <h3 className="text-lg font-bold text-white">à¹€à¸‚à¹‰à¸²à¸ªà¸¹à¹ˆà¸£à¸°à¸šà¸šà¸ªà¸¡à¸²à¸Šà¸´à¸</h3>
           <button onClick={onClose} className="text-zinc-400 transition-colors hover:text-white">
             <X className="h-5 w-5" />
           </button>
@@ -1596,7 +1612,7 @@ function LoginModal({
 
         <form onSubmit={onSubmit} className="space-y-4 p-6">
           <div>
-            <label className="mb-1.5 block text-sm text-zinc-400">ชื่อในเมือง</label>
+            <label className="mb-1.5 block text-sm text-zinc-400">à¸Šà¸·à¹ˆà¸­à¹ƒà¸™à¹€à¸¡à¸·à¸­à¸‡</label>
             <input
               type="text"
               required
@@ -1608,7 +1624,7 @@ function LoginModal({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-sm text-zinc-400">รหัสผ่าน 4 หลัก</label>
+            <label className="mb-1.5 block text-sm text-zinc-400">à¸£à¸«à¸±à¸ªà¸œà¹ˆà¸²à¸™ 4 à¸«à¸¥à¸±à¸</label>
             <input
               type="password"
               inputMode="numeric"
@@ -1628,13 +1644,13 @@ function LoginModal({
               onClick={onClose}
               className="rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-300 hover:bg-zinc-700"
             >
-              ยกเลิก
+              à¸¢à¸à¹€à¸¥à¸´à¸
             </button>
             <button
               type="submit"
               className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-medium text-white hover:bg-emerald-500"
             >
-              เข้าสู่ระบบ
+              à¹€à¸‚à¹‰à¸²à¸ªà¸¹à¹ˆà¸£à¸°à¸šà¸š
             </button>
           </div>
         </form>
@@ -1642,3 +1658,4 @@ function LoginModal({
     </div>
   );
 }
+
