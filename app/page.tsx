@@ -281,7 +281,19 @@ useEffect(() => {
       accountRole: assignedRole,
     };
 
-    const synced = await upsertMemberToCloud(newMember);
+    const synced = await upsertMemberToCloud({
+      id: String(newMember.id),
+      name: newMember.name,
+      nickname: newMember.nickname,
+      role: newMember.role,
+      position: newMember.position,
+      is_online: newMember.status === "Online",
+      daily_hours: newMember.dailyHours,
+      weekly_hours: newMember.weeklyHours,
+      monthly_hours: newMember.monthlyHours,
+      pin_hash: newMember.pinHash,
+      account_role: newMember.accountRole,
+    });
     if (!synced) {
       console.error("[handleRegisterMember] failed to sync new member:", newMember.id);
       setStatusMessage({
