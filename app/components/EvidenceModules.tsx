@@ -23,6 +23,25 @@ import {
   compressImageFile,
 } from "../lib/storage";
 import type { SupabaseConfig } from "../lib/supabaseSync";
+import { collectActiveEvidenceKeys, hashStringSha256 } from "../lib/evidenceHash";
+
+async function findDuplicateEvidenceMessage(params: {
+  dataUrl: string;
+  checkIns?: unknown[];
+  raidLogs?: unknown[];
+}): Promise<string | null> {
+  const keys = collectActiveEvidenceKeys({
+    checkIns: (params.checkIns ?? []) as Array<Record<string, unknown>>,
+    raidLogs: (params.raidLogs ?? []) as Array<Record<string, unknown>>,
+  });
+  const hash = await hashStringSha256(params.dataUrl);
+  const normalizedDataUrl = `dataurl:${params.dataUrl.trim()}`;
+  if (keys.has(hash) || keys.has(normalizedDataUrl)) {
+    return "รูปหลักฐานนี้ถูกใช้งานไปแล้ว (ต้องให้แอดมินลบออกก่อนจึงจะส่งซ้ำได้)";
+  }
+  return null;
+}
+
 
 type NotifyFn = (msg: { type: "success" | "error"; text: string }) => void;
 
@@ -720,6 +739,14 @@ export function CheckInRoom({
       const compressed = await compressImageFile(file);
       if (currentScanId !== scanIdRef.current) return;
 
+      const dupMsg = await findDuplicateEvidenceMessage({
+        dataUrl: compressed.dataUrl,
+        checkIns,
+      });
+      if (dupMsg) {
+        onNotify({ type: "error", text: dupMsg });
+        return;
+      }
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
       void cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).then((c) => setHudCropPreviewUrl(c.dataUrl)).catch(() => {});
@@ -766,7 +793,7 @@ export function CheckInRoom({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canUploadEvidence) {
       onNotify({
@@ -795,6 +822,14 @@ export function CheckInRoom({
       return;
     }
 
+    const dupOnSave = await findDuplicateEvidenceMessage({
+      dataUrl: evidenceDataUrl,
+      checkIns,
+    });
+    if (dupOnSave) {
+      onNotify({ type: "error", text: dupOnSave });
+      return;
+    }
     const newRecord: CheckInRecord = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       memberId,
@@ -1002,7 +1037,6 @@ export function CheckInRoom({
     </div>
   );
 }
-
 export function RaidEvidenceRoom({
   members,
   raidLogs,
@@ -1065,6 +1099,14 @@ export function RaidEvidenceRoom({
       const compressed = await compressImageFile(file);
       if (currentScanId !== scanIdRef.current) return;
 
+      const dupMsg = await findDuplicateEvidenceMessage({
+        dataUrl: compressed.dataUrl,
+        raidLogs,
+      });
+      if (dupMsg) {
+        onNotify({ type: "error", text: dupMsg });
+        return;
+      }
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
       void cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).then((c) => setHudCropPreviewUrl(c.dataUrl)).catch(() => {});
@@ -1111,7 +1153,7 @@ export function RaidEvidenceRoom({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canUploadEvidence) {
       onNotify({
@@ -1512,7 +1554,6 @@ function DateVerifyBanner({
     </div>
   );
 }
-
 export function AttendanceSummaryDashboard({
   members,
   checkIns,
