@@ -870,7 +870,7 @@ export default function GangDashboard() {
                   )}
                 </div>
                 <CheckInRoom
-                  members={members}
+                  members={session?.memberId ? members.filter((m) => m.id === session.memberId) : []}
                   checkIns={checkIns}
                   setCheckIns={setCheckIns}
                   supabaseConfig={supabaseConfig}
@@ -880,15 +880,6 @@ export default function GangDashboard() {
                 />
               </>
             )}
-<CheckInRoom
-                members={members}
-                checkIns={checkIns}
-                setCheckIns={setCheckIns}
-                supabaseConfig={supabaseConfig}
-                session={session}
-                canUploadEvidence={canUploadEvidence}
-                onNotify={setStatusMessage}
-              />
             {activeTab === "leave" && (
               <LeaveRoom
                 members={members}
