@@ -148,12 +148,7 @@ export default function GangDashboard() {
   const [resetPin, setResetPin] = useState("");
   const [formData, setFormData] = useState<MemberForm>(INITIAL_FORM);
   const [account, setAccount] = useState<AccountSettings>(DEFAULT_ACCOUNT);
-  const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>({
-    enabled: false,
-    url: "",
-    anonKey: "",
-    roomId: "default-gang",
-  });
+  const [supabaseConfig, setSupabaseConfig] = useState<SupabaseConfig>(() => loadSupabaseConfig());
   const [isHydrated, setIsHydrated] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{
     type: "success" | "error";

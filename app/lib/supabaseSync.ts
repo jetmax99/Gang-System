@@ -116,7 +116,7 @@ export async function pushToSupabase(
 
   const body = [
     {
-      room_id: config.roomId.trim() || "default-gang",
+      room_id: (config.roomId || "default-gang").trim().toLowerCase() || "default-gang",
       payload: {
         version: 2,
         exportedAt: new Date().toISOString(),
@@ -148,7 +148,7 @@ export async function pullFromSupabase(
   config: SupabaseConfig
 ): Promise<GangBackupPayload | null> {
   const baseUrl = config.url.replace(/\/+$/, "");
-  const roomId = encodeURIComponent(config.roomId.trim() || "default-gang");
+  const roomId = encodeURIComponent((config.roomId || "default-gang").trim().toLowerCase() || "default-gang");
   const endpoint = `${baseUrl}/rest/v1/gang_backups?room_id=eq.${roomId}&select=payload,updated_at`;
 
   const res = await fetch(endpoint, {
