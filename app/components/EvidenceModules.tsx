@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { createWorker } from "tesseract.js";
+import { createWorker, PSM } from "tesseract.js";
 import { cropAndZoomForOcr, cropBottomRightDataUrl, type OcrCropPreset } from "@/app/lib/ocrCrop";
 import {
   Camera,
@@ -202,7 +202,9 @@ async function recognizeWithPreset(
   preset: OcrCropPreset
 ): Promise<string> {
   if (preset === "full") {
-    const { data } = await worker.recognize(dataUrl);
+    
+    await worker.setParameters({ tessedit_char_whitelist: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz /-:", tessedit_pageseg_mode: PSM.SINGLE_LINE });
+const { data } = await worker.recognize(dataUrl);
     return data.text || "";
   }
   const res = await fetch(dataUrl);
