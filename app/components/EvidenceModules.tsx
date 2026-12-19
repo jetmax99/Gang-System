@@ -297,10 +297,7 @@ function extractHudClockTime(rawText: string): string | null {
   const ss = match[3];
   return `${hh}.${mm}.${ss}`;
 }
-async function verifyImageDateMatchesToday(
-  dataUrl: string,
-  expectedDate: string
-): Promise<ImageDateCheck> {
+async function verifyImageDateMatchesToday(dataUrl: string, expectedDate: string, options?: { allowClockFallback?: boolean }): Promise<ImageDateCheck> {
   const worker = await createWorker("eng");
   try {
     const fallbackYear = expectedDate.slice(0, 4);
@@ -410,7 +407,7 @@ export function CheckInRoom({
       const hudCropped = await cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).catch(() => null);
       if (hudCropped?.dataUrl) setHudCropPreviewUrl(hudCropped.dataUrl);
       const ocrTargetUrl = hudCropped?.dataUrl || compressed.dataUrl;
-      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday);
+      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: true });
       if (currentScanId !== scanIdRef.current) return;
 
       setDateCheck(verified);
@@ -745,7 +742,7 @@ export function RaidEvidenceRoom({
       const hudCropped = await cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).catch(() => null);
       if (hudCropped?.dataUrl) setHudCropPreviewUrl(hudCropped.dataUrl);
       const ocrTargetUrl = hudCropped?.dataUrl || compressed.dataUrl;
-      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday);
+      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: true });
       if (currentScanId !== scanIdRef.current) return;
 
       setDateCheck(verified);

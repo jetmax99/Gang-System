@@ -17,9 +17,9 @@ export interface CroppedOcrImage {
 const PRESET_BOXES: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
   // Original colors, shifted slightly down onto the HUD date + clock row
   "bottom-right-clock": {
-    xRatio: 0.78,
+    xRatio: 0.81,
     yRatio: 0.915,
-    wRatio: 0.17,
+    wRatio: 0.11,
     hRatio: 0.075,
   },
   // Slightly wider fallback if HUD sits higher or farther left
