@@ -61,10 +61,22 @@ export async function upsertMemberToCloud(row: GangMemberRow): Promise<boolean> 
 
 export async function deleteMemberFromCloud(id: string | number): Promise<boolean> {
   const sb = getSupabaseClient();
-  if (!sb) return false;
-  const { error } = await sb.from("gang_members").delete().eq("id", String(id));
+  if (!sb) {
+    console.error("[membersSync] delete error: missing supabase client");
+    return false;
+  }
+  const targetId = String(id).trim();
+  const { data, error } = await sb
+    .from("gang_members")
+    .delete()
+    .eq("id", targetId)
+    .select("id");
   if (error) {
     console.error("[membersSync] delete error:", error.message);
+    return false;
+  }
+  if (!data || data.length === 0) {
+    console.warn("[membersSync] delete matched 0 rows for id:", targetId);
     return false;
   }
   return true;
