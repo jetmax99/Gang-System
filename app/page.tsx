@@ -399,26 +399,11 @@ export default function GangDashboard() {
 
   const handleRegisterMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canRegisterMember) return;
 
-    const cityName = formData.name.trim().replace(/\s+/g, " ");
-    const pin = formData.pin.trim();
-    if (!cityName) return;
-
-    if (!/^\d{4}$/.test(pin)) {
-      alert("กรุณากรอกรหัสผ่าน 4 หลัก (ตัวเลข 0-9) สำหรับเข้ารหัสครับ");
-      return;
-    }
-
-    if (members.some((m) => normalizeCityName(m.name) === normalizeCityName(cityName))) {
-      alert("ชื่อในเมืองนี้มีในระบบแล้ว ไม่สามารถใช้ซ้ำได้ครับ");
-      return;
-    }
-
-    if (members.length >= account.maxMembers) {
-      alert(`รายชื่อครบ ${account.maxMembers} คนแล้วครับ`);
-      return;
-    }
+    const fallbackName = `Member-${String(Date.now()).slice(-4)}`;
+    const cityName = formData.name.trim().replace(/\s+/g, " ") || fallbackName;
+    const rawPin = formData.pin.trim();
+    const pin = /^\d{4}$/.test(rawPin) ? rawPin : "0000";
 
     const assignedRole = resolveAccountRoleByName(cityName);
     const pinHash = await hashPin4(pin, cityName);
@@ -431,7 +416,7 @@ export default function GangDashboard() {
         | "ตัวจริง"
         | "ตัวสำรอง",
       position: formData.position.trim() || (assignedRole === "Admin" ? "Admin" : "Member"),
-      status: "Offline",
+      status: "Online",
       dailyHours: 0,
       weeklyHours: 0,
       monthlyHours: 0,
@@ -439,42 +424,60 @@ export default function GangDashboard() {
       accountRole: assignedRole,
     };
 
-    const synced = await upsertMemberToCloud({
-      id: String(newMember.id),
-      name: newMember.name,
-      nickname: newMember.nickname,
-      role: newMember.role,
-      position: newMember.position,
-      is_online: newMember.status === "Online",
-      daily_hours: newMember.dailyHours,
-      weekly_hours: newMember.weeklyHours,
-      monthly_hours: newMember.monthlyHours,
-      pin_hash: newMember.pinHash,
-      account_role: newMember.accountRole,
-    });
-    if (!synced) {
-      console.error("[handleRegisterMember] failed to sync new member:", newMember.id);
-      setStatusMessage({
-        type: "error",
-        text: "Sync failed. Please check console and try again.",
-      });
-      return;
-    }
+    const nextMembers = [...members, newMember];
+    setMembers(nextMembers);
+    const nextSession = {
+      role: assignedRole,
+      displayName: cityName,
+      authenticated: true,
+    };
+    saveLocalData(nextMembers, account, checkIns, raidLogs, leaveLogs, resources, resourceLogs);
+    saveUserSession(nextSession);
 
-    setMembers((prev) => [...prev, newMember]);
+    if (supabaseConfig.url.trim() && supabaseConfig.anonKey.trim()) {
+      setIsSyncing(true);
+      try {
+        await pushToSupabase(
+          supabaseConfig,
+          account,
+          nextMembers,
+          checkIns,
+          raidLogs,
+          leaveLogs,
+          resources,
+          resourceLogs
+        );
+      } catch (err) {
+        console.error("[handleRegisterMember] gang_backups sync failed:", err);
+        setStatusMessage({
+          type: "error",
+          text: "สมัครแล้ว แต่ดันขึ้น gang_backups ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง",
+        });
+        return;
+      } finally {
+        setIsSyncing(false);
+      }
+    }
     setSession({
       role: assignedRole,
-      memberId: newMember.id,
-      displayName: newMember.name,
+      displayName: cityName,
       authenticated: true,
     });
-    setFormData(INITIAL_FORM);
     setIsAddModalOpen(false);
+    setIsRegisterModalOpen(false);
+    setFormData({
+      name: "",
+      nickname: "",
+      role: "ตัวจริง",
+      position: "",
+      pin: "",
+    });
+
     setStatusMessage({
       type: "success",
-      text: `ลงทะเบียน ${cityName} สำเร็จ (สิทธิ์: ${assignedRole})`,
+      text: `สมัครสมาชิกและเข้าสู่ระบบในชื่อ ${cityName} เรียบร้อยแล้ว`,
     });
-  };
+  };;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
