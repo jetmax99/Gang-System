@@ -879,10 +879,9 @@ export default function GangDashboard() {
                   </span>
                 </div>
 
-                {activeTab === "members" && canRegisterMember && (
+                {activeTab === "members" && (
                   <button
                     onClick={() => setIsAddModalOpen(true)}
-                    disabled={members.length >= account.maxMembers}
                     className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-medium text-white transition-colors hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500"
                   >
                     <Plus className="h-4 w-4" />
