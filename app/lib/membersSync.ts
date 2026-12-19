@@ -10,11 +10,11 @@ export async function fetchMembersFromCloud(): Promise<GangMember[] | null> {
 export function subscribeMembersLive(h: { onInsertOrUpdate: (m: GangMember) => void; onDelete: (id: string) => void; onFallbackReload?: () => void }) {
   const c = getClient(); if (!c) return () => {};
   const ch = c.channel("gang-members-live")
-    .on("postgres_changes", { event: "*", schema: "public", table: "gang_members" }, (p: { eventType?: string; new?: GangMember; old?: { id?: string } }) => {
+    .on("postgres_changes" as any, { event: "*", schema: "public", table: "gang_members" }, (p: { eventType?: string; new?: GangMember; old?: { id?: string } }) => {
       if (p.eventType === "DELETE" && p.old?.id) h.onDelete(p.old.id);
       else if (p.new) h.onInsertOrUpdate(p.new);
       else h.onFallbackReload?.();
     })
-    .subscribe((s: string) => { if (s === "SUBSCRIBED") h.onFallbackReload?.(); });
+    .subscribe((s: any) => { if (s === "SUBSCRIBED") h.onFallbackReload?.(); });
   return () => { c.removeChannel(ch); };
 }
