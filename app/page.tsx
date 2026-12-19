@@ -800,6 +800,7 @@ export default function GangDashboard() {
               >
                 {statusMessage.text}
               </div>
+            )}
             {activeTab === "members" && (
               <div className="space-y-8">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -847,6 +848,7 @@ export default function GangDashboard() {
                   }}
                 />
               </div>
+            )}
             {activeTab === "checkin" && (
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
@@ -878,7 +880,7 @@ export default function GangDashboard() {
                 />
               </>
             )}
-              </div>              <CheckInRoom
+<CheckInRoom
                 members={members}
                 checkIns={checkIns}
                 setCheckIns={setCheckIns}
@@ -896,6 +898,7 @@ export default function GangDashboard() {
                 session={session}
                 onNotify={setStatusMessage}
               />
+            )}
             {activeTab === "resources" && (
               <ResourceRoom
                 resources={resources}
@@ -905,6 +908,7 @@ export default function GangDashboard() {
                 session={session}
                 onNotify={setStatusMessage}
               />
+            )}
             {activeTab === "airdrop" && (
               <RaidEvidenceRoom
                 members={members}
@@ -915,6 +919,7 @@ export default function GangDashboard() {
                 canUploadEvidence={canUploadEvidence}
                 onNotify={setStatusMessage}
               />
+            )}
             {activeTab === "summary" && (
               <AttendanceSummaryDashboard
                 members={members}
@@ -951,6 +956,7 @@ export default function GangDashboard() {
                   }
                 }}
               />
+            )}
             {activeTab === "account" && (
               <div className="max-w-3xl space-y-6">
                 {statusMessage && (
