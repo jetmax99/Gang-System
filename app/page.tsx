@@ -142,6 +142,7 @@ export default function GangDashboard() {
   });
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [loginName, setLoginName] = useState("");
   const [loginPin, setLoginPin] = useState("");
   const [resetTarget, setResetTarget] = useState<Member | null>(null);
@@ -856,6 +857,16 @@ export default function GangDashboard() {
                       <span>Log in</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLoginModalOpen(false);
+                      setIsRegisterModalOpen(true);
+                    }}
+                    className="ml-1 inline-flex items-center gap-1 rounded bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-500"
+                  >
+                    <span>Register</span>
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2">
