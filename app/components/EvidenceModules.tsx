@@ -221,6 +221,9 @@ export function CheckInRoom({
   canUploadEvidence?: boolean;
   onNotify: NotifyFn;
 }) {
+  const isAdminSession = session?.authenticated && session?.role === "Admin";
+  const lockedMemberName =
+    session?.authenticated && !isAdminSession ? String(session.displayName || "") : "";
   const today = getTodayBangkokDate();
   const [selectedMemberId, setSelectedMemberId] = useState<number>(
     session.memberId ?? members[0]?.id ?? 0

@@ -745,6 +745,8 @@ export default function GangDashboard() {
               isAuthenticated ? `${session.displayName} (${session.role})` : undefined
             }
             onOpenLogin={() => setIsLoginModalOpen(true)}
+            activeTab={activeTab}
+            onSelectTab={(tabId) => { setActiveTab(tabId); setHasStarted(true); }}
             onOpenRegister={handleOpenRegister}
             onJumpSection={(sectionId) => {
               if (sectionId === "gang-roster") {
@@ -885,7 +887,37 @@ export default function GangDashboard() {
             )}
 
             {activeTab === "checkin" && (
-              <CheckInRoom
+              <>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200">
+                  <span>
+                    {isAdmin
+                      ? "โหมด Admin: สามารถเช็คชื่อแทนสมาชิกได้ทุกคน"
+                      : isAuthenticated
+                        ? `ล็อคสิทธิ์เช็คชื่อเฉพาะบัญชีตัวเอง: ${session.displayName}`
+                        : "กรุณาล็อกอินก่อนจึงจะเช็คชื่อได้"}
+                  </span>
+                  {!isAuthenticated && (
+                    <button
+                      type="button"
+                      onClick={() => setIsLoginModalOpen(true)}
+                      className="rounded-lg bg-amber-500 px-3 py-1 font-semibold text-zinc-950 hover:bg-amber-400"
+                    >
+                      เข้าสู่ระบบ
+                    </button>
+                  )}
+                </div>
+                <CheckInRoom
+                  members={members}
+                  checkIns={checkIns}
+                  setCheckIns={setCheckIns}
+                  supabaseConfig={supabaseConfig}
+                  session={session}
+                  canUploadEvidence={canUploadEvidence}
+                  onNotify={setStatusMessage}
+                />
+              </>
+            )}
+              </div>              <CheckInRoom
                 members={members}
                 checkIns={checkIns}
                 setCheckIns={setCheckIns}
