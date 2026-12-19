@@ -160,7 +160,7 @@ useEffect(() => {
       const prevMap = new Map(prev.map((m) => [String(m.id), m]));
       return cloud.map((c) => {
         const local = prevMap.get(String(c.id));
-        const roleVal = (c.role === "????????" ? "????????" : "???????") as "???????" | "????????";
+        const roleVal = (c.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง";
         return local
           ? ({ ...local, name: String(c.name ?? local.name), role: roleVal, status: c.is_online ? "Online" : "Offline" } as typeof local)
           : ({
@@ -231,8 +231,8 @@ useEffect(() => {
     saveUserSession(session);
   }, [isHydrated, session]);
 
-  const mainMembers = members.filter((m) => m.role === "???????");
-  const subMembers = members.filter((m) => m.role === "????????");
+  const mainMembers = members.filter((m) => m.role === "ตัวจริง");
+  const subMembers = members.filter((m) => m.role === "ตัวสำรอง");
   const onlineCount = members.filter((m) => m.status === "Online").length;
   const currentMenuLabel = MENU_ITEMS.find((m) => m.id === activeTab)?.label;
 
@@ -266,7 +266,7 @@ useEffect(() => {
       id: Date.now(),
       name: cityName,
       nickname: formData.nickname.trim() || "-",
-      role: (String(formData.role) === "????????" ? "????????" : "???????") as "???????" | "????????",
+      role: (String(formData.role) === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง",
       position: formData.position.trim() || (assignedRole === "Admin" ? "Admin" : "Member"),
       status: "Offline",
       dailyHours: 0,
