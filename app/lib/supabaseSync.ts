@@ -19,23 +19,33 @@ export type SupabaseConfig = {
 const CONFIG_KEY = "gang_dashboard_supabase_config_v1";
 
 export function loadSupabaseConfig(): SupabaseConfig {
-  if (typeof window === "undefined") {
-    return { enabled: false, url: "", anonKey: "", roomId: "default-gang" };
-  }
+  const envUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const envAnon = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "").trim();
+  const envRoom = (process.env.NEXT_PUBLIC_SUPABASE_ROOM_ID ?? "default-gang").trim() || "default-gang";
+  const fallback: SupabaseConfig = {
+    enabled: Boolean(envUrl && envAnon),
+    url: envUrl,
+    anonKey: envAnon,
+    roomId: envRoom,
+  };
+
+  if (typeof window === "undefined") return fallback;
   try {
     const raw = window.localStorage.getItem(CONFIG_KEY);
-    if (!raw) {
-      return { enabled: false, url: "", anonKey: "", roomId: "default-gang" };
-    }
-    return {
-      enabled: false,
-      url: "",
-      anonKey: "",
-      roomId: "default-gang",
-      ...(JSON.parse(raw) as Partial<SupabaseConfig>),
+    if (!raw) return fallback;
+    const saved = JSON.parse(raw) as Partial<SupabaseConfig>;
+    const merged: SupabaseConfig = {
+      enabled: saved.enabled ?? fallback.enabled,
+      url: (saved.url ?? "").trim() || fallback.url,
+      anonKey: (saved.anonKey ?? "").trim() || fallback.anonKey,
+      roomId: (saved.roomId ?? "").trim() || fallback.roomId,
     };
+    if (merged.url && merged.anonKey && saved.enabled === undefined) {
+      merged.enabled = true;
+    }
+    return merged;
   } catch {
-    return { enabled: false, url: "", anonKey: "", roomId: "default-gang" };
+    return fallback;
   }
 }
 

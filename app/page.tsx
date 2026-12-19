@@ -161,6 +161,99 @@ export default function GangDashboard() {
   } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
+  // gang-auto-sync-effect: push changes & pull remote updates across browsers
+  const lastSyncHashRef = useRef<string>("");
+  const isApplyingRemoteRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    if (!supabaseConfig.enabled || !supabaseConfig.url || !supabaseConfig.anonKey) return;
+    if (isApplyingRemoteRef.current) {
+      isApplyingRemoteRef.current = false;
+      return;
+    }
+
+    const snapshot = JSON.stringify({
+      account,
+      members,
+      checkIns,
+      raidLogs,
+      leaveLogs,
+      resources,
+      resourceLogs,
+    });
+    if (snapshot === lastSyncHashRef.current) return;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        await pushToSupabase(
+          supabaseConfig,
+          account,
+          members,
+          checkIns,
+          raidLogs,
+          leaveLogs,
+          resources,
+          resourceLogs
+        );
+        lastSyncHashRef.current = snapshot;
+      } catch {
+        // เงียบไว้ไม่ให้กวน UI ตอนเน็ตกระตุก
+      }
+    }, 800);
+
+    return () => window.clearTimeout(timer);
+  }, [isHydrated, supabaseConfig, account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+    let active = true;
+
+    const pullRemote = async () => {
+      if (!supabaseConfig.enabled || !supabaseConfig.url || !supabaseConfig.anonKey) return;
+      try {
+        const payload = await pullFromSupabase(supabaseConfig);
+        if (!active || !payload) return;
+
+        const remoteSnap = JSON.stringify({
+          account: payload.account ?? account,
+          members: payload.members ?? members,
+          checkIns: payload.checkIns ?? checkIns,
+          raidLogs: payload.raidLogs ?? raidLogs,
+          leaveLogs: payload.leaveLogs ?? leaveLogs,
+          resources: payload.resources ?? resources,
+          resourceLogs: payload.resourceLogs ?? resourceLogs,
+        });
+        if (remoteSnap === lastSyncHashRef.current) return;
+
+        isApplyingRemoteRef.current = true;
+        lastSyncHashRef.current = remoteSnap;
+        if (payload.account) setAccount(payload.account);
+        if (Array.isArray(payload.members)) setMembers(payload.members);
+        if (Array.isArray(payload.checkIns)) setCheckIns(payload.checkIns);
+        if (Array.isArray(payload.raidLogs)) setRaidLogs(payload.raidLogs);
+        if (Array.isArray(payload.leaveLogs)) setLeaveLogs(payload.leaveLogs);
+        if (Array.isArray(payload.resources)) setResources(payload.resources);
+        if (Array.isArray(payload.resourceLogs)) setResourceLogs(payload.resourceLogs);
+      } catch {
+        // เงียบไว้ไม่ให้กวน UI
+      }
+    };
+
+    pullRemote();
+    const interval = window.setInterval(pullRemote, 20000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") pullRemote();
+    };
+    document.addEventListener("visibilitychange", onVis);
+
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [isHydrated, supabaseConfig]);
+
   useEffect(() => {
     let active = true;
     const reload = async () => {
