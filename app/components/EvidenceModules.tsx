@@ -274,6 +274,20 @@ function extractHudDateIso(text: string, fallbackYear: string): string | null {
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
   return null;
 }
+function extractHudClockTime(rawText: string): string | null {
+  const normalized = rawText
+    .replace(/[Oo]/g, "0")
+    .replace(/[Il|]/g, "1")
+    .replace(/\s+/g, " ");
+
+  const match = normalized.match(/\b([01]\d|2[0-3])[:.\-;]([0-5]\d)[:.\-;]([0-5]\d)\b/);
+  if (!match) return null;
+
+  const hh = match[1];
+  const mm = match[2];
+  const ss = match[3];
+  return `${hh}.${mm}.${ss}`;
+}
 async function verifyImageDateMatchesToday(
   dataUrl: string,
   expectedDate: string
@@ -312,7 +326,7 @@ async function verifyImageDateMatchesToday(
 
     return {
       status: "mismatch",
-      detectedDate: fallbackDates[0] ?? null,
+      detectedDate: (fallbackDates[0] ?? extractHudClockTime(fallbackRawText) ?? null),
       rawText: fallbackRawText,
     };
   } finally {
