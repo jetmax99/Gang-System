@@ -611,6 +611,32 @@ async function verifyEvidenceWithAllMethods(params: {
     reason: `ผ่านตามเวลาจริงของเว็บ (${hudLabel})`,
   };
 }
+function toImageDateCheckFromMulti(
+  multi: MultiEvidenceCheckResult,
+  fallbackCheck: ImageDateCheck
+): ImageDateCheck {
+  const base = fallbackCheck as unknown as Record<string, unknown>;
+  if (multi.matched) {
+    return {
+      ...(base as object),
+      status: "matched",
+      matched: true,
+      detectedDate: multi.detectedDate,
+      rawText: multi.rawText,
+      source: multi.source,
+      reason: multi.reason,
+    } as ImageDateCheck;
+  }
+  return {
+    ...(base as object),
+    status: "mismatch",
+    matched: false,
+    detectedDate: multi.detectedDate,
+    rawText: multi.rawText,
+    source: multi.source,
+    reason: multi.reason,
+  } as ImageDateCheck;
+}
 export function CheckInRoom({
   members,
   checkIns,
@@ -681,7 +707,14 @@ export function CheckInRoom({
       const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: false });
       if (currentScanId !== scanIdRef.current) return;
 
-      setDateCheck(verified);
+      const multiResult = await verifyEvidenceWithAllMethods({
+        file,
+        ocrTargetUrl,
+        expectedDate: currentToday,
+        ocrCheck: verified,
+      });
+      if (currentScanId !== scanIdRef.current) return;
+      setDateCheck(toImageDateCheckFromMulti(multiResult, verified));
 
       if (verified.status === "matched") {
         onNotify({
@@ -1016,7 +1049,14 @@ export function RaidEvidenceRoom({
       const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: false });
       if (currentScanId !== scanIdRef.current) return;
 
-      setDateCheck(verified);
+      const multiResult = await verifyEvidenceWithAllMethods({
+        file,
+        ocrTargetUrl,
+        expectedDate: currentToday,
+        ocrCheck: verified,
+      });
+      if (currentScanId !== scanIdRef.current) return;
+      setDateCheck(toImageDateCheckFromMulti(multiResult, verified));
 
       if (verified.status === "matched") {
         onNotify({
