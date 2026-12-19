@@ -1,5 +1,6 @@
 "use client";
 import {
+import { GangBanner } from "./components/GangBanner";
   deleteMemberFromCloud,
   fetchMembersFromCloud,
   subscribeMembersLive,
@@ -8,6 +9,7 @@ import {
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+import { GangBanner } from "./components/GangBanner";
   Users,
   CheckSquare,
   CalendarOff,
@@ -33,6 +35,7 @@ import {
   LogOut,
 } from "lucide-react";
 import {
+import { GangBanner } from "./components/GangBanner";
   type AccountSettings,
   type CheckInRecord,
   type LeaveRecord,
@@ -53,6 +56,7 @@ import {
   saveUserSession,
 } from "./lib/storage";
 import {
+import { GangBanner } from "./components/GangBanner";
   type SupabaseConfig,
   loadSupabaseConfig,
   pullFromSupabase,
@@ -60,6 +64,7 @@ import {
   saveSupabaseConfig,
 } from "./lib/supabaseSync";
 import {
+import { GangBanner } from "./components/GangBanner";
   AttendanceSummaryDashboard,
   CheckInRoom,
   RaidEvidenceRoom,
@@ -68,6 +73,7 @@ import {
 import { deleteMonthRecordsFromSupabase, fetchMonthlyArchivesFromSupabase, upsertMonthlyArchiveToSupabase } from "./lib/archiveSync";
 import { LeaveRoom } from "./components/LeaveRoom";
 import { ResourceRoom } from "./components/ResourceRoom";
+import { GangBanner } from "./components/GangBanner";
 
 type MemberForm = {
   name: string;
@@ -677,7 +683,12 @@ useEffect(() => {
         </aside>
 
         <main className="h-screen flex-1 overflow-y-auto bg-zinc-950 p-8">
-          <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+        <GangBanner
+          memberCount={members.length}
+          onlineCount={members.filter((m) => m.status === "Online").length}
+          onGoDashboard={() => setActiveTab?.("dashboard")}
+          onOpenLogin={() => setIsLoginModalOpen(true)}
+        />          <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
             <div>
               <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
               <p className="mt-1 text-sm text-zinc-400">
