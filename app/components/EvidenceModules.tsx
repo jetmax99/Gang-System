@@ -2,6 +2,7 @@
 
 import React, { useMemo, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
+import { cropAndZoomForOcr, type OcrCropPreset } from "@/app/lib/ocrCrop";
 import {
   Camera,
   CheckCircle2,
@@ -132,73 +133,111 @@ function normalizeYear(rawYear: string): string {
   return rawYear.padStart(4, "0");
 }
 
-function extractDatesFromOcrText(text: string): string[] {
+const ENG_MONTH_MAP: Record<string, string> = {
+  jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06",
+  jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12",
+  january: "01", february: "02", march: "03", april: "04", june: "06",
+  july: "07", august: "08", september: "09", october: "10", november: "11", december: "12",
+};
+
+function extractDatesFromOcrText(text: string, fallbackYear?: string): string[] {
   const found = new Set<string>();
   const cleaned = text.replace(/[|]/g, "/");
+  const year =
+    fallbackYear && /^\d{4}$/.test(fallbackYear)
+      ? fallbackYear
+      : getTodayBangkokDate().slice(0, 4);
 
-  for (const m of cleaned.matchAll(/\b(20\d{2}|25\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/g)) {
-    const y = normalizeYear(m[1]);
+  // YYYY-MM-DD / YYYY/MM/DD
+  for (const m of cleaned.matchAll(/\b(20\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/g)) {
     const mo = Number(m[2]);
     const d = Number(m[3]);
     if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) {
-      found.add(`${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+      found.add(`${m[1]}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
     }
   }
 
+  // DD/MM/YYYY or DD-MM-YYYY
   for (const m of cleaned.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/g)) {
     const a = Number(m[1]);
     const b = Number(m[2]);
-    const y = normalizeYear(m[3]);
-
-    if (a > 12 && a <= 31 && b >= 1 && b <= 12) {
+    const y = m[3].length === 2 ? `20${m[3]}` : m[3];
+    if (a >= 1 && a <= 31 && b >= 1 && b <= 12) {
       found.add(`${y}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`);
-    } else if (b > 12 && b <= 31 && a >= 1 && a <= 12) {
-      found.add(`${y}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`);
-    } else if (a >= 1 && a <= 12 && b >= 1 && b <= 12) {
-      found.add(`${y}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`);
-      found.add(`${y}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`);
     }
   }
 
-  for (const m of cleaned.matchAll(
-    /\b([A-Za-z]{3,9}|[ก-์]{1,3}\.[ก-์]{1,3}\.?)\s+(\d{1,2}),?\s+(20\d{2}|25\d{2})\b/g
-  )) {
-    const mo = MONTH_MAP[m[1].toLowerCase()];
-    const d = Number(m[2]);
-    if (!mo || d < 1 || d > 31) continue;
-    found.add(`${normalizeYear(m[3])}-${mo}-${String(d).padStart(2, "0")}`);
+  // 19 Dec 2026 / Dec 19 2026
+  for (const m of cleaned.matchAll(/\b(\d{1,2})\s+([A-Za-z]{3,9}),?\s+(20\d{2})\b/g)) {
+    const mo = ENG_MONTH_MAP[m[2].toLowerCase()];
+    const d = Number(m[1]);
+    if (mo && d >= 1 && d <= 31) {
+      found.add(`${m[3]}-${mo}-${String(d).padStart(2, "0")}`);
+    }
   }
 
-  for (const m of cleaned.matchAll(
-    /\b(\d{1,2})\s+([A-Za-z]{3,9}|[ก-์]{1,3}\.[ก-์]{1,3}\.?)\s+(20\d{2}|25\d{2})\b/g
-  )) {
-    const mo = MONTH_MAP[m[2].toLowerCase()];
+  // HUD bottom-right: "19 Dec" or "Dec 19" (no year)
+  for (const m of cleaned.matchAll(/\b(\d{1,2})\s+([A-Za-z]{3,9})\b/g)) {
+    const mo = ENG_MONTH_MAP[m[2].toLowerCase()];
     const d = Number(m[1]);
-    if (!mo || d < 1 || d > 31) continue;
-    found.add(`${normalizeYear(m[3])}-${mo}-${String(d).padStart(2, "0")}`);
+    if (mo && d >= 1 && d <= 31) {
+      found.add(`${year}-${mo}-${String(d).padStart(2, "0")}`);
+    }
+  }
+
+  for (const m of cleaned.matchAll(/\b([A-Za-z]{3,9})\s+(\d{1,2})\b/g)) {
+    const mo = ENG_MONTH_MAP[m[1].toLowerCase()];
+    const d = Number(m[2]);
+    if (mo && d >= 1 && d <= 31) {
+      found.add(`${year}-${mo}-${String(d).padStart(2, "0")}`);
+    }
   }
 
   return Array.from(found);
+}
+
+async function recognizeWithPreset(
+  worker: Awaited<ReturnType<typeof createWorker>>,
+  dataUrl: string,
+  preset: OcrCropPreset
+): Promise<string> {
+  if (preset === "full") {
+    const { data } = await worker.recognize(dataUrl);
+    return data.text || "";
+  }
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  const file = new File([blob], "evidence.png", { type: blob.type || "image/png" });
+  const cropped = await cropAndZoomForOcr(file, preset, 3.5);
+  const { data } = await worker.recognize(cropped.dataUrl);
+  return data.text || "";
 }
 
 async function verifyImageDateMatchesToday(
   dataUrl: string,
   expectedDate: string
 ): Promise<ImageDateCheck> {
-  const worker = await createWorker("eng+tha");
+  const worker = await createWorker("eng");
   try {
-    const { data } = await worker.recognize(dataUrl);
-    const rawText = (data.text || "").trim();
-    const dates = extractDatesFromOcrText(rawText);
+    const presets: OcrCropPreset[] = ["bottom-right-clock", "bottom-right", "full"];
+    const fallbackYear = expectedDate.slice(0, 4);
+    let lastRawText = "";
+    let lastDates: string[] = [];
 
-    if (dates.includes(expectedDate)) {
-      return { status: "matched", detectedDate: expectedDate, rawText };
+    for (const preset of presets) {
+      const rawText = await recognizeWithPreset(worker, dataUrl, preset);
+      const dates = extractDatesFromOcrText(rawText, fallbackYear);
+      lastRawText = rawText;
+      lastDates = dates;
+      if (dates.includes(expectedDate)) {
+        return { status: "matched", detectedDate: expectedDate, rawText };
+      }
     }
 
     return {
       status: "mismatch",
-      detectedDate: dates[0] ?? null,
-      rawText,
+      detectedDate: lastDates[0] ?? null,
+      rawText: lastRawText,
     };
   } finally {
     await worker.terminate();
