@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createWorker } from "tesseract.js";
 import { cropAndZoomForOcr, type OcrCropPreset } from "@/app/lib/ocrCrop";
 import {
@@ -209,10 +209,15 @@ async function recognizeWithPreset(
   const blob = await res.blob();
   const file = new File([blob], "evidence.png", { type: blob.type || "image/png" });
   const cropped = await cropAndZoomForOcr(file, preset, 3.5);
+  if (preset === "bottom-right-clock") setHudCropPreviewUrl(cropped.dataUrl);
   const { data } = await worker.recognize(cropped.dataUrl);
   return data.text || "";
 }
 
+let __hudCropListener: ((url: string) => void) | null = null;
+function setHudCropPreviewUrl(url: string) {
+  __hudCropListener?.(url);
+}
 async function verifyImageDateMatchesToday(
   dataUrl: string,
   expectedDate: string
@@ -271,7 +276,12 @@ export function CheckInRoom({
   const [note, setNote] = useState("");
   const [evidenceDataUrl, setEvidenceDataUrl] = useState<string | undefined>();
   const [evidenceName, setEvidenceName] = useState<string | undefined>();
-  const [dateCheck, setDateCheck] = useState<ImageDateCheck>({ status: "idle" });
+  const [dateCheck, setDateCheck] = useState<ImageDateCheck>({ status: "idle" });
+  const [hudCropPreviewUrl, setHudCropPreviewUrl] = useState<string>("");
+  useEffect(() => {
+    __hudCropListener = (url: string) => setHudCropPreviewUrl(url);
+    return () => { if (__hudCropListener) __hudCropListener = null; };
+  }, []);
   const scanIdRef = useRef(0);
 
   const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
@@ -298,6 +308,7 @@ export function CheckInRoom({
 
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
+      setHudCropPreviewUrl("");
       setDateCheck({ status: "scanning" });
 
       const currentToday = getTodayBangkokDate();
@@ -489,11 +500,27 @@ export function CheckInRoom({
         <DateVerifyBanner dateCheck={dateCheck} expectedDate={today} />
 
         {evidenceDataUrl && (
-          <img
-            src={evidenceDataUrl}
-            alt="ตัวอย่างรูปหลักฐาน"
-            className="max-h-56 rounded-lg border border-zinc-800 object-contain"
-          />
+          <div className="grid gap-3 md:grid-cols-3">
+            <img
+              src={evidenceDataUrl}
+              alt="HUD Full"
+              className="max-h-56 w-full rounded-lg border border-zinc-800 bg-black/60 object-contain md:col-span-2"
+            />
+            <div className="flex flex-col justify-between rounded-lg border border-zinc-800 bg-black/60 p-3">
+              <div className="text-xs font-medium text-zinc-400">HUD Crop (19 Dec)</div>
+              {hudCropPreviewUrl ? (
+                <img
+                  src={hudCropPreviewUrl}
+                  alt="HUD Crop"
+                  className="mt-2 max-h-40 w-full rounded border border-zinc-700 bg-zinc-950 object-contain"
+                />
+              ) : (
+                <div className="mt-2 flex h-32 items-center justify-center rounded border border-dashed border-zinc-700 text-xs text-zinc-500">
+                  Scanning...
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         <div className="flex justify-end">
@@ -566,6 +593,7 @@ export function RaidEvidenceRoom({
 }) {
   const today = getTodayBangkokDate();
   const [type, setType] = useState<RaidLogRecord["type"]>("Airdrop");
+  const [hudCropPreviewUrl, setHudCropPreviewUrl] = useState<string>("");
   const [filterType, setFilterType] = useState<"ทั้งหมด" | RaidLogRecord["type"]>("ทั้งหมด");
   const [result, setResult] = useState<RaidLogRecord["result"]>("ชนะ");
   const [selectedIds, setSelectedIds] = useState<number[]>(() =>
@@ -611,6 +639,7 @@ export function RaidEvidenceRoom({
 
       setEvidenceDataUrl(compressed.dataUrl);
       setEvidenceName(compressed.fileName);
+      setHudCropPreviewUrl("");
       setDateCheck({ status: "scanning" });
 
       const currentToday = getTodayBangkokDate();
@@ -887,11 +916,27 @@ export function RaidEvidenceRoom({
         <DateVerifyBanner dateCheck={dateCheck} expectedDate={today} />
 
         {evidenceDataUrl && (
-          <img
-            src={evidenceDataUrl}
-            alt="ตัวอย่างรูปหลักฐาน"
-            className="max-h-56 rounded-lg border border-zinc-800 object-contain"
-          />
+          <div className="grid gap-3 md:grid-cols-3">
+            <img
+              src={evidenceDataUrl}
+              alt="HUD Full"
+              className="max-h-56 w-full rounded-lg border border-zinc-800 bg-black/60 object-contain md:col-span-2"
+            />
+            <div className="flex flex-col justify-between rounded-lg border border-zinc-800 bg-black/60 p-3">
+              <div className="text-xs font-medium text-zinc-400">HUD Crop (19 Dec)</div>
+              {hudCropPreviewUrl ? (
+                <img
+                  src={hudCropPreviewUrl}
+                  alt="HUD Crop"
+                  className="mt-2 max-h-40 w-full rounded border border-zinc-700 bg-zinc-950 object-contain"
+                />
+              ) : (
+                <div className="mt-2 flex h-32 items-center justify-center rounded border border-dashed border-zinc-700 text-xs text-zinc-500">
+                  Scanning...
+                </div>
+              )}
+            </div>
+          </div>
         )}
 
         <div className="flex justify-end">
