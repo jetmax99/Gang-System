@@ -377,6 +377,12 @@ async function buildInvertedOcrDataUrl(dataUrl: string, threshold = 165): Promis
     img.src = dataUrl;
   });
 }
+function stripHudClockTime(rawText: string): string {
+  return rawText
+    .replace(/\b([01]?\d|2[0-3])[:.\-;][0-5]\d[:.\-;][0-5]\d\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 async function verifyImageDateMatchesToday(dataUrl: string, expectedDate: string, options?: { allowClockFallback?: boolean }): Promise<ImageDateCheck> {
   const worker = await createWorker("eng");
   try {
@@ -487,7 +493,7 @@ export function CheckInRoom({
       const hudCropped = await cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).catch(() => null);
       if (hudCropped?.dataUrl) setHudCropPreviewUrl(hudCropped.dataUrl);
       const ocrTargetUrl = hudCropped?.dataUrl || compressed.dataUrl;
-      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: true });
+      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: false });
       if (currentScanId !== scanIdRef.current) return;
 
       setDateCheck(verified);
@@ -822,7 +828,7 @@ export function RaidEvidenceRoom({
       const hudCropped = await cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).catch(() => null);
       if (hudCropped?.dataUrl) setHudCropPreviewUrl(hudCropped.dataUrl);
       const ocrTargetUrl = hudCropped?.dataUrl || compressed.dataUrl;
-      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: true });
+      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday, { allowClockFallback: false });
       if (currentScanId !== scanIdRef.current) return;
 
       setDateCheck(verified);
