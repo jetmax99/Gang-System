@@ -1,11 +1,4 @@
 "use client";
-import { GhostgangShowcase } from "./components/GhostgangShowcase";
-import {
-  deleteMemberFromCloud,
-  fetchMembersFromCloud,
-  subscribeMembersLive,
-  upsertMemberToCloud,
-} from "./lib/membersSync";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -33,6 +26,13 @@ import {
   LogIn,
   LogOut,
 } from "lucide-react";
+import { GhostgangShowcase } from "./components/GhostgangShowcase";
+import {
+  deleteMemberFromCloud,
+  fetchMembersFromCloud,
+  subscribeMembersLive,
+  upsertMemberToCloud,
+} from "./lib/membersSync";
 import {
   type AccountSettings,
   type CheckInRecord,
@@ -66,7 +66,11 @@ import {
   RaidEvidenceRoom,
   type MonthlyArchiveRecord,
 } from "./components/EvidenceModules";
-import { deleteMonthRecordsFromSupabase, fetchMonthlyArchivesFromSupabase, upsertMonthlyArchiveToSupabase } from "./lib/archiveSync";
+import {
+  deleteMonthRecordsFromSupabase,
+  fetchMonthlyArchivesFromSupabase,
+  upsertMonthlyArchiveToSupabase,
+} from "./lib/archiveSync";
 import { LeaveRoom } from "./components/LeaveRoom";
 import { ResourceRoom } from "./components/ResourceRoom";
 
@@ -123,6 +127,7 @@ export default function GangDashboard() {
       window.localStorage.setItem("gang_monthly_archives_v1", JSON.stringify(monthlyArchives));
     } catch {}
   }, [monthlyArchives]);
+
   const [hasStarted, setHasStarted] = useState(false);
   const [activeTab, setActiveTab] = useState("members");
   const [members, setMembers] = useState<Member[]>([]);
@@ -157,51 +162,65 @@ export default function GangDashboard() {
   } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
 
-useEffect(() => {
-  let active = true;
-  const reload = async () => {
-    const cloud = await fetchMembersFromCloud();
-    if (!active || !cloud) return;
-    setMembers((prev) => {
-      const prevMap = new Map(prev.map((m) => [String(m.id), m]));
-      return cloud.map((c) => {
-        const local = prevMap.get(String(c.id));
-        const roleVal = (c.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง";
-        const cloudPinHash = typeof c.pin_hash === "string" && c.pin_hash.length > 0 ? c.pin_hash : undefined;
-        const cloudAccountRole = c.account_role === "Admin" ? "Admin" : "User";
-        return local
-          ? ({
-              ...local,
-              name: String(c.name ?? local.name),
-              role: roleVal,
-              status: c.is_online ? "Online" : "Offline",
-              pinHash: cloudPinHash ?? local.pinHash,
-              accountRole: cloudAccountRole,
-            } as typeof local)
-          : ({
-              id: Number(c.id) || Date.now(),
-              name: String(c.name ?? ""),
-              nickname: "-",
-              role: roleVal,
-              position: String((c as Record<string, unknown>).position ?? (c as Record<string, unknown>).role ?? "Member"),
-              status: c.is_online ? "Online" : "Offline",
-              dailyHours: Number(c.daily_hours ?? 0),
-              pinHash: cloudPinHash,
-              accountRole: cloudAccountRole,
-              weeklyHours: Number(c.weekly_hours ?? 0),
-              monthlyHours: Number(c.monthly_hours ?? 0),
-            } as any);
+  useEffect(() => {
+    let active = true;
+    const reload = async () => {
+      const cloud = await fetchMembersFromCloud();
+      if (!active || !cloud) return;
+      setMembers((prev) => {
+        const prevMap = new Map(prev.map((m) => [String(m.id), m]));
+        return cloud.map((c) => {
+          const local = prevMap.get(String(c.id));
+          const roleVal = (c.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as
+            | "ตัวจริง"
+            | "ตัวสำรอง";
+          const cloudPinHash =
+            typeof c.pin_hash === "string" && c.pin_hash.length > 0 ? c.pin_hash : undefined;
+          const cloudAccountRole = c.account_role === "Admin" ? "Admin" : "User";
+          return local
+            ? ({
+                ...local,
+                name: String(c.name ?? local.name),
+                role: roleVal,
+                status: c.is_online ? "Online" : "Offline",
+                pinHash: cloudPinHash ?? local.pinHash,
+                accountRole: cloudAccountRole,
+              } as Member)
+            : ({
+                id: Number(c.id) || Date.now(),
+                name: String(c.name ?? ""),
+                nickname: "-",
+                role: roleVal,
+                position: String(
+                  (c as Record<string, unknown>).position ??
+                    (c as Record<string, unknown>).role ??
+                    "Member"
+                ),
+                status: c.is_online ? "Online" : "Offline",
+                dailyHours: Number(c.daily_hours ?? 0),
+                pinHash: cloudPinHash,
+                accountRole: cloudAccountRole,
+                weeklyHours: Number(c.weekly_hours ?? 0),
+                monthlyHours: Number(c.monthly_hours ?? 0),
+              } as Member);
+        });
       });
+    };
+    reload();
+    const unsub = subscribeMembersLive({
+      onInsertOrUpdate: () => {
+        if (active) void reload();
+      },
+      onDelete: () => {
+        if (active) void reload();
+      },
+      onFallbackReload: reload,
     });
-  };
-  reload();
-  const unsub = subscribeMembersLive({
-    onInsertOrUpdate: () => { if (active) void reload(); },
-    onDelete: () => { if (active) void reload(); },
-    onFallbackReload: reload,
-  });
-  return () => { active = false; unsub(); };
-}, []);
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const isAuthenticated = Boolean(session.authenticated);
@@ -248,10 +267,47 @@ useEffect(() => {
     saveUserSession(session);
   }, [isHydrated, session]);
 
+  useEffect(() => {
+    if (!supabaseConfig.enabled || !supabaseConfig.url || !supabaseConfig.anonKey) return;
+    let active = true;
+    void fetchMonthlyArchivesFromSupabase(supabaseConfig)
+      .then((rows) => {
+        if (active && rows.length > 0) {
+          setMonthlyArchives(rows);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [supabaseConfig]);
+
   const mainMembers = members.filter((m) => m.role === "ตัวจริง");
   const subMembers = members.filter((m) => m.role === "ตัวสำรอง");
   const onlineCount = members.filter((m) => m.status === "Online").length;
   const currentMenuLabel = MENU_ITEMS.find((m) => m.id === activeTab)?.label;
+
+  const handleOpenRegister = () => {
+    if (canRegisterMember) {
+      setIsAddModalOpen(true);
+    } else {
+      setIsLoginModalOpen(true);
+      setStatusMessage({
+        type: "error",
+        text: "ต้องล็อกอินด้วยบัญชี Admin ก่อนจึงจะเพิ่มสมาชิกใหม่ได้",
+      });
+    }
+  };
+
+  const handleJumpSection = (sectionId: string, tabId?: string) => {
+    if (tabId) {
+      setActiveTab(tabId);
+    }
+    setHasStarted(true);
+    requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
 
   const handleRegisterMember = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -283,7 +339,9 @@ useEffect(() => {
       id: Date.now(),
       name: cityName,
       nickname: formData.nickname.trim() || "-",
-      role: (String(formData.role) === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as "ตัวจริง" | "ตัวสำรอง",
+      role: (String(formData.role) === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as
+        | "ตัวจริง"
+        | "ตัวสำรอง",
       position: formData.position.trim() || (assignedRole === "Admin" ? "Admin" : "Member"),
       status: "Offline",
       dailyHours: 0,
@@ -601,7 +659,8 @@ useEffect(() => {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-zinc-950 font-sans text-zinc-100">      <div
+    <div className="relative min-h-screen w-full overflow-x-clip bg-zinc-950 font-sans text-zinc-100">
+      <div
         className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/90 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-red-950/80 backdrop-blur-3xl transition-transform duration-1000 ease-in-out ${
           hasStarted ? "pointer-events-none -translate-y-full" : "translate-y-0"
         }`}
@@ -676,252 +735,289 @@ useEffect(() => {
           </div>
         </aside>
 
-        <main className="h-screen flex-1 overflow-y-auto bg-zinc-950 p-8">
-<header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
-            <div>
-              <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
-              <p className="mt-1 text-sm text-zinc-400">
-                จัดการข้อมูลและติดตามสถิติของสมาชิกแก๊งแบบเรียลไทม์
-              </p>
-            </div>
+        <main className="min-h-screen flex-1 overflow-y-auto bg-zinc-950 p-6 md:p-8">
+          <GhostgangShowcase
+            memberCount={members.length}
+            onlineCount={onlineCount}
+            checkInCount={checkIns.length}
+            leaveCount={leaveLogs.length}
+            currentUserLabel={
+              isAuthenticated ? `${session.displayName} (${session.role})` : undefined
+            }
+            onOpenLogin={() => setIsLoginModalOpen(true)}
+            onOpenRegister={handleOpenRegister}
+            onJumpSection={(sectionId) => {
+              if (sectionId === "gang-roster") {
+                handleJumpSection("gang-main-workspace", "members");
+                return;
+              }
+              if (sectionId === "gang-checkin") {
+                handleJumpSection("gang-main-workspace", "checkin");
+                return;
+              }
+              if (sectionId === "gang-leave") {
+                handleJumpSection("gang-main-workspace", "leave");
+                return;
+              }
+              if (sectionId === "gang-summary") {
+                handleJumpSection("gang-main-workspace", "summary");
+                return;
+              }
+              handleJumpSection(sectionId);
+            }}
+          />
 
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2">
-                <span className="text-xs text-zinc-400">ผู้ใช้:</span>
-                <span className="text-xs font-semibold text-white">
-                  {isAuthenticated ? `${session.displayName} (${session.role})` : "ยังไม่ได้ล็อกอิน"}
-                </span>
-                {isAuthenticated ? (
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="ml-1 inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700"
-                  >
-                    <LogOut className="h-3 w-3" />
-                    <span>ออก</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsLoginModalOpen(true)}
-                    className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
-                  >
-                    <LogIn className="h-3.5 w-3.5" />
-                    <span>Log in</span>
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2">
-                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                <span>
-                  ออนไลน์: {onlineCount} / {members.length}
-                </span>
-              </div>
-
-              {activeTab === "members" && canRegisterMember && (
-                <button
-                  onClick={() => setIsAddModalOpen(true)}
-                  disabled={members.length >= account.maxMembers}
-                  className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-medium text-white transition-colors hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>เพิ่มสมาชิก (Register)</span>
-                </button>
-              )}
-            </div>
-          </header>
-
-          {statusMessage && activeTab !== "account" && (
-            <div
-              className={`mb-6 rounded-lg border px-4 py-3 text-sm ${
-                statusMessage.type === "success"
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                  : "border-red-500/40 bg-red-500/10 text-red-300"
-              }`}
-            >
-              {statusMessage.text}
-            </div>
-          )}
-
-          {activeTab === "members" && (
-            <div className="space-y-8">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <StatCard
-                  icon={<Users className="h-6 w-6" />}
-                  iconClass="bg-blue-500/10 text-blue-400"
-                  label="ตัวจริง"
-                  value={`${mainMembers.length} คน`}
-                />
-                <StatCard
-                  icon={<Activity className="h-6 w-6" />}
-                  iconClass="bg-amber-500/10 text-amber-400"
-                  label="ตัวสำรอง"
-                  value={`${subMembers.length} คน`}
-                />
-                <StatCard
-                  icon={<Clock className="h-6 w-6" />}
-                  iconClass="bg-emerald-500/10 text-emerald-400"
-                  label={`รวมทั้งหมด (สูงสุด ${account.maxMembers})`}
-                  value={`${members.length} / ${account.maxMembers} คน`}
-                />
-              </div>
-
-              <MemberSection
-                title="รายชื่อตัวจริง"
-                data={mainMembers}
-                badgeColor="border-red-500/30 bg-red-500/20 text-red-400"
-                canDelete={isAdmin}
-                onDelete={handleDeleteMember}
-                onResetPin={(member) => {
-                  setResetTarget(member);
-                  setResetPin("");
-                }}
-              />
-
-              <MemberSection
-                title="รายชื่อตัวสำรอง"
-                data={subMembers}
-                badgeColor="border-amber-500/30 bg-amber-500/20 text-amber-400"
-                canDelete={isAdmin}
-                onDelete={handleDeleteMember}
-                onResetPin={(member) => {
-                  setResetTarget(member);
-                  setResetPin("");
-                }}
-              />
-            </div>
-          )}
-
-          {activeTab === "checkin" && (
-            <CheckInRoom
-              members={members}
-              checkIns={checkIns}
-              setCheckIns={setCheckIns}
-              supabaseConfig={supabaseConfig}
-              session={session}
-              canUploadEvidence={canUploadEvidence}
-              onNotify={setStatusMessage}
-            />
-          )}
-
-          {activeTab === "leave" && (
-            <LeaveRoom
-              members={members}
-              setMembers={setMembers}
-              leaveLogs={leaveLogs}
-              setLeaveLogs={setLeaveLogs}
-              session={session}
-              onNotify={setStatusMessage}
-            />
-          )}
-
-          {activeTab === "resources" && (
-            <ResourceRoom
-              resources={resources}
-              setResources={setResources}
-              resourceLogs={resourceLogs}
-              setResourceLogs={setResourceLogs}
-              session={session}
-              onNotify={setStatusMessage}
-            />
-          )}
-
-          {activeTab === "airdrop" && (
-            <RaidEvidenceRoom
-              members={members}
-              raidLogs={raidLogs}
-              setRaidLogs={setRaidLogs}
-              supabaseConfig={supabaseConfig}
-              session={session}
-              canUploadEvidence={canUploadEvidence}
-              onNotify={setStatusMessage}
-            />
-          )}
-
-          {activeTab === "summary" && (
-            <AttendanceSummaryDashboard
-              members={members}
-              checkIns={checkIns}
-              raidLogs={raidLogs}
-              setCheckIns={setCheckIns}
-              setRaidLogs={setRaidLogs}
-              archives={monthlyArchives}
-              setArchives={setMonthlyArchives}
-              session={session}
-              onNotify={(msg) => {
-                if (typeof setStatusMessage === "function") {
-                  try {
-                    (setStatusMessage as (v: unknown) => void)(msg);
-                  } catch {}
-                }
-              }}
-              onAfterArchiveReset={async ({ monthKey, archive }) => {
-                try {
-                  await upsertMonthlyArchiveToSupabase(supabaseConfig, archive);
-                  await deleteMonthRecordsFromSupabase(supabaseConfig, monthKey);
-                } catch (err) {
-                  if (typeof setStatusMessage === "function") {
-                    try {
-                      (setStatusMessage as (v: unknown) => void)({
-                        type: "error",
-                        text: err instanceof Error ? err.message : "ซิงก์การรีเซ็ตขึ้น Supabase ไม่สำเร็จ",
-                      });
-                    } catch {}
-                  }
-                }
-              }}
-            />
-          )}
-
-          {activeTab === "account" && (
-            <div className="max-w-3xl space-y-6">
-              {statusMessage && (
-                <div
-                  className={`rounded-lg border px-4 py-3 text-sm ${
-                    statusMessage.type === "success"
-                      ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-                      : "border-red-500/40 bg-red-500/10 text-red-300"
-                  }`}
-                >
-                  {statusMessage.text}
-                </div>
-              )}
-
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 text-sm text-zinc-300">
-                <h3 className="text-lg font-bold text-white">สถานะสิทธิ์ปัจจุบัน</h3>
-                <p className="mt-1 text-zinc-400">
-                  สิทธิ์ Admin ถูกกำหนดตายตัวเฉพาะ <strong>Semi Gardos</strong> และ{" "}
-                  <strong>Hunter Ghost</strong> เท่านั้น (ตัดสินตอน Register/Login ด้วยชื่อในเมือง + PIN 4 หลัก)
+          <div id="gang-main-workspace" className="scroll-mt-6">
+            <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+              <div>
+                <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
+                <p className="mt-1 text-sm text-zinc-400">
+                  จัดการข้อมูลและติดตามสถิติของสมาชิกแก๊งแบบเรียลไทม์
                 </p>
               </div>
 
-              <AccountPanel
-                account={account}
-                setAccount={setAccount}
-                minMembers={Math.max(1, members.length)}
-                isAdmin={isAdmin}
-                onReset={handleResetAccount}
-              />
+              <div className="flex flex-wrap items-center gap-3 text-sm">
+                <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2">
+                  <span className="text-xs text-zinc-400">ผู้ใช้:</span>
+                  <span className="text-xs font-semibold text-white">
+                    {isAuthenticated ? `${session.displayName} (${session.role})` : "ยังไม่ได้ล็อกอิน"}
+                  </span>
+                  {isAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="ml-1 inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300 hover:bg-zinc-700"
+                    >
+                      <LogOut className="h-3 w-3" />
+                      <span>ออก</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setIsLoginModalOpen(true)}
+                      className="ml-1 inline-flex items-center gap-1 rounded bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-emerald-500"
+                    >
+                      <LogIn className="h-3.5 w-3.5" />
+                      <span>Log in</span>
+                    </button>
+                  )}
+                </div>
 
-              <BackupPanel
-                fileInputRef={fileInputRef}
-                isAdmin={isAdmin}
-                onExport={handleExportJson}
-                onImport={handleImportJson}
-                onClearLocal={handleClearAllLocal}
-              />
+                <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-900 px-4 py-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                  <span>
+                    ออนไลน์: {onlineCount} / {members.length}
+                  </span>
+                </div>
 
-              <SupabasePanel
-                config={supabaseConfig}
-                setConfig={setSupabaseConfig}
-                isAdmin={isAdmin}
-                isSyncing={isSyncing}
-                onPush={handlePushCloud}
-                onPull={handlePullCloud}
+                {activeTab === "members" && canRegisterMember && (
+                  <button
+                    onClick={() => setIsAddModalOpen(true)}
+                    disabled={members.length >= account.maxMembers}
+                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 font-medium text-white transition-colors hover:bg-red-500 disabled:bg-zinc-800 disabled:text-zinc-500"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>เพิ่มสมาชิก (Register)</span>
+                  </button>
+                )}
+              </div>
+            </header>
+
+            {statusMessage && activeTab !== "account" && (
+              <div
+                className={`mb-6 rounded-lg border px-4 py-3 text-sm ${
+                  statusMessage.type === "success"
+                    ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                    : "border-red-500/40 bg-red-500/10 text-red-300"
+                }`}
+              >
+                {statusMessage.text}
+              </div>
+            )}
+
+            {activeTab === "members" && (
+              <div className="space-y-8">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <StatCard
+                    icon={<Users className="h-6 w-6" />}
+                    iconClass="bg-blue-500/10 text-blue-400"
+                    label="ตัวจริง"
+                    value={`${mainMembers.length} คน`}
+                  />
+                  <StatCard
+                    icon={<Activity className="h-6 w-6" />}
+                    iconClass="bg-amber-500/10 text-amber-400"
+                    label="ตัวสำรอง"
+                    value={`${subMembers.length} คน`}
+                  />
+                  <StatCard
+                    icon={<Clock className="h-6 w-6" />}
+                    iconClass="bg-emerald-500/10 text-emerald-400"
+                    label={`รวมทั้งหมด (สูงสุด ${account.maxMembers})`}
+                    value={`${members.length} / ${account.maxMembers} คน`}
+                  />
+                </div>
+
+                <MemberSection
+                  title="รายชื่อตัวจริง"
+                  data={mainMembers}
+                  badgeColor="border-red-500/30 bg-red-500/20 text-red-400"
+                  canDelete={isAdmin}
+                  onDelete={handleDeleteMember}
+                  onResetPin={(member) => {
+                    setResetTarget(member);
+                    setResetPin("");
+                  }}
+                />
+
+                <MemberSection
+                  title="รายชื่อตัวสำรอง"
+                  data={subMembers}
+                  badgeColor="border-amber-500/30 bg-amber-500/20 text-amber-400"
+                  canDelete={isAdmin}
+                  onDelete={handleDeleteMember}
+                  onResetPin={(member) => {
+                    setResetTarget(member);
+                    setResetPin("");
+                  }}
+                />
+              </div>
+            )}
+
+            {activeTab === "checkin" && (
+              <CheckInRoom
+                members={members}
+                checkIns={checkIns}
+                setCheckIns={setCheckIns}
+                supabaseConfig={supabaseConfig}
+                session={session}
+                canUploadEvidence={canUploadEvidence}
+                onNotify={setStatusMessage}
               />
-            </div>
-          )}
+            )}
+
+            {activeTab === "leave" && (
+              <LeaveRoom
+                members={members}
+                setMembers={setMembers}
+                leaveLogs={leaveLogs}
+                setLeaveLogs={setLeaveLogs}
+                session={session}
+                onNotify={setStatusMessage}
+              />
+            )}
+
+            {activeTab === "resources" && (
+              <ResourceRoom
+                resources={resources}
+                setResources={setResources}
+                resourceLogs={resourceLogs}
+                setResourceLogs={setResourceLogs}
+                session={session}
+                onNotify={setStatusMessage}
+              />
+            )}
+
+            {activeTab === "airdrop" && (
+              <RaidEvidenceRoom
+                members={members}
+                raidLogs={raidLogs}
+                setRaidLogs={setRaidLogs}
+                supabaseConfig={supabaseConfig}
+                session={session}
+                canUploadEvidence={canUploadEvidence}
+                onNotify={setStatusMessage}
+              />
+            )}
+
+            {activeTab === "summary" && (
+              <AttendanceSummaryDashboard
+                members={members}
+                checkIns={checkIns}
+                raidLogs={raidLogs}
+                setCheckIns={setCheckIns}
+                setRaidLogs={setRaidLogs}
+                archives={monthlyArchives}
+                setArchives={setMonthlyArchives}
+                session={session}
+                onNotify={(msg) => {
+                  if (typeof setStatusMessage === "function") {
+                    try {
+                      (setStatusMessage as (v: unknown) => void)(msg);
+                    } catch {}
+                  }
+                }}
+                onAfterArchiveReset={async ({ monthKey, archive }) => {
+                  try {
+                    await upsertMonthlyArchiveToSupabase(supabaseConfig, archive);
+                    await deleteMonthRecordsFromSupabase(supabaseConfig, monthKey);
+                  } catch (err) {
+                    if (typeof setStatusMessage === "function") {
+                      try {
+                        (setStatusMessage as (v: unknown) => void)({
+                          type: "error",
+                          text:
+                            err instanceof Error
+                              ? err.message
+                              : "ซิงก์การรีเซ็ตขึ้น Supabase ไม่สำเร็จ",
+                        });
+                      } catch {}
+                    }
+                  }
+                }}
+              />
+            )}
+
+            {activeTab === "account" && (
+              <div className="max-w-3xl space-y-6">
+                {statusMessage && (
+                  <div
+                    className={`rounded-lg border px-4 py-3 text-sm ${
+                      statusMessage.type === "success"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : "border-red-500/40 bg-red-500/10 text-red-300"
+                    }`}
+                  >
+                    {statusMessage.text}
+                  </div>
+                )}
+
+                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-6 text-sm text-zinc-300">
+                  <h3 className="text-lg font-bold text-white">สถานะสิทธิ์ปัจจุบัน</h3>
+                  <p className="mt-1 text-zinc-400">
+                    สิทธิ์ Admin ถูกกำหนดตายตัวเฉพาะ <strong>Semi Gardos</strong> และ{" "}
+                    <strong>Hunter Ghost</strong> เท่านั้น (ตัดสินตอน Register/Login ด้วยชื่อในเมือง +
+                    PIN 4 หลัก)
+                  </p>
+                </div>
+
+                <AccountPanel
+                  account={account}
+                  setAccount={setAccount}
+                  minMembers={Math.max(1, members.length)}
+                  isAdmin={isAdmin}
+                  onReset={handleResetAccount}
+                />
+
+                <BackupPanel
+                  fileInputRef={fileInputRef}
+                  isAdmin={isAdmin}
+                  onExport={handleExportJson}
+                  onImport={handleImportJson}
+                  onClearLocal={handleClearAllLocal}
+                />
+
+                <SupabasePanel
+                  config={supabaseConfig}
+                  setConfig={setSupabaseConfig}
+                  isAdmin={isAdmin}
+                  isSyncing={isSyncing}
+                  onPush={handlePushCloud}
+                  onPull={handlePullCloud}
+                />
+              </div>
+            )}
+          </div>
         </main>
       </div>
 
@@ -1049,11 +1145,10 @@ function AccountPanel({
   };
 
   return (
-    <div className="space-y-6 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
+    <div className="space-y-6 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
         <div>
-          <label className="block text-sm font-medium text-white">
-            จำนวนสมาชิกสูงสุดในแก๊ง
-          </label>
+          <label className="block text-sm font-medium text-white">จำนวนสมาชิกสูงสุดในแก๊ง</label>
           <p className="mt-0.5 text-xs text-zinc-400">
             ปรับเพิ่ม-ลดได้ทันที (ขั้นต่ำตามจำนวนสมาชิกปัจจุบัน {minMembers} คน)
           </p>
@@ -1205,7 +1300,8 @@ function BackupPanel({
   onClearLocal: () => void;
 }) {
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">      <div className="flex items-center gap-2.5">
+    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
+      <div className="flex items-center gap-2.5">
         <Database className="h-5 w-5 text-red-400" />
         <h3 className="text-lg font-bold text-white">สำรองและกู้คืนข้อมูล (JSON)</h3>
       </div>
@@ -1270,7 +1366,8 @@ function SupabasePanel({
   onPull: () => void;
 }) {
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-white">ซิงก์ข้อมูลบนคลาวด์ (Supabase)</h3>
           <p className="text-sm text-zinc-400">
@@ -1369,7 +1466,8 @@ function StatCard({
   value: string;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">      <div className={`rounded-lg p-3 ${iconClass}`}>{icon}</div>
+    <div className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+      <div className={`rounded-lg p-3 ${iconClass}`}>{icon}</div>
       <div>
         <p className="text-sm text-zinc-400">{label}</p>
         <p className="text-2xl font-bold">{value}</p>
@@ -1388,7 +1486,8 @@ function StatusBadge({ status }: { status: Member["status"] }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${styles.wrapper}`}
-    >      <span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />
+    >
+      <span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />
       {status}
     </span>
   );
@@ -1410,7 +1509,8 @@ function MemberSection({
   onResetPin: (member: Member) => void;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">      <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
+      <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${badgeColor}`}>
           {data.length} คน
@@ -1439,9 +1539,10 @@ function MemberSection({
             </thead>
             <tbody className="divide-y divide-zinc-800/60">
               {data.map((member, index) => {
-                const sysRole = resolveAccountRoleByName(member.name);
+                const sysRole = member.accountRole ?? resolveAccountRoleByName(member.name);
                 return (
-                  <tr key={member.id} className="transition-colors hover:bg-zinc-800/40">                    <td className="px-6 py-3.5 text-zinc-500">{index + 1}</td>
+                  <tr key={member.id} className="transition-colors hover:bg-zinc-800/40">
+                    <td className="px-6 py-3.5 text-zinc-500">{index + 1}</td>
                     <td className="px-6 py-3.5">
                       <div className="font-medium text-zinc-100">{member.name}</div>
                       <div className="text-xs text-zinc-500">{member.nickname}</div>
@@ -1522,7 +1623,8 @@ function AddMemberModal({
     members.some((m) => normalizeCityName(m.name) === normalizeCityName(trimmedName));
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">      <div className="w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h3 className="text-lg font-bold text-white">เพิ่มสมาชิก (Register)</h3>
           <button onClick={onClose} className="text-zinc-400 transition-colors hover:text-white">
@@ -1656,7 +1758,8 @@ function LoginModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">      <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h3 className="text-lg font-bold text-white">เข้าสู่ระบบสมาชิก</h3>
           <button onClick={onClose} className="text-zinc-400 transition-colors hover:text-white">
@@ -1712,6 +1815,3 @@ function LoginModal({
     </div>
   );
 }
-
-
-
