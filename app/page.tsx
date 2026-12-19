@@ -1,6 +1,6 @@
 "use client";
-import {
 import { GangBanner } from "./components/GangBanner";
+import {
   deleteMemberFromCloud,
   fetchMembersFromCloud,
   subscribeMembersLive,
@@ -9,7 +9,6 @@ import { GangBanner } from "./components/GangBanner";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
-import { GangBanner } from "./components/GangBanner";
   Users,
   CheckSquare,
   CalendarOff,
@@ -35,7 +34,6 @@ import { GangBanner } from "./components/GangBanner";
   LogOut,
 } from "lucide-react";
 import {
-import { GangBanner } from "./components/GangBanner";
   type AccountSettings,
   type CheckInRecord,
   type LeaveRecord,
@@ -56,7 +54,6 @@ import { GangBanner } from "./components/GangBanner";
   saveUserSession,
 } from "./lib/storage";
 import {
-import { GangBanner } from "./components/GangBanner";
   type SupabaseConfig,
   loadSupabaseConfig,
   pullFromSupabase,
@@ -64,7 +61,6 @@ import { GangBanner } from "./components/GangBanner";
   saveSupabaseConfig,
 } from "./lib/supabaseSync";
 import {
-import { GangBanner } from "./components/GangBanner";
   AttendanceSummaryDashboard,
   CheckInRoom,
   RaidEvidenceRoom,
@@ -73,7 +69,6 @@ import { GangBanner } from "./components/GangBanner";
 import { deleteMonthRecordsFromSupabase, fetchMonthlyArchivesFromSupabase, upsertMonthlyArchiveToSupabase } from "./lib/archiveSync";
 import { LeaveRoom } from "./components/LeaveRoom";
 import { ResourceRoom } from "./components/ResourceRoom";
-import { GangBanner } from "./components/GangBanner";
 
 type MemberForm = {
   name: string;
