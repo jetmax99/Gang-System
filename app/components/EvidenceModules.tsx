@@ -1,0 +1,1355 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import { createWorker } from "tesseract.js";
+import {
+  Camera,
+  CheckCircle2,
+  Crosshair,
+  Trash2,
+  Upload,
+  Lock,
+  Trophy,
+  Medal,
+  AlertTriangle,
+  ShieldCheck
+} from "lucide-react";
+import {
+  type CheckInRecord,
+  type Member,
+  type RaidLogRecord,
+  type UserSession,
+  compressImageFile
+} from "../lib/storage";
+import type { SupabaseConfig } from "../lib/supabaseSync";
+
+type NotifyFn = (msg: { type: "success" | "error"; text: string }) => void;
+
+type ImageDateCheck =
+  | { status: "idle" }
+  | { status: "scanning" }
+  | { status: "matched"; detectedDate: string; rawText: string }
+  | { status: "mismatch"; detectedDate: string | null; rawText: string };
+
+export type MonthlyArchiveRecord = {
+  id: string;
+  monthKey: string;
+  archivedAt: string;
+  archivedBy: string;
+  totalCheckIns: number;
+  totalRaids: number;
+  countsByType: Record<RaidLogRecord["type"], number>;
+  top3: {
+    rank: number;
+    memberId: number;
+    name: string;
+    score: number;
+    checkInCount: number;
+    totalRaids: number;
+  }[];
+};
+
+const RAID_TYPES: RaidLogRecord["type"][] = [
+  "Airdrop",
+  "งัดร้าน",
+  "งัดธนาคาร",
+  "งัดร้านปืน",
+];
+
+const MONTH_MAP: Record<string, string> = {
+  jan: "01",
+  january: "01",
+  feb: "02",
+  february: "02",
+  mar: "03",
+  march: "03",
+  apr: "04",
+  april: "04",
+  may: "05",
+  jun: "06",
+  june: "06",
+  jul: "07",
+  july: "07",
+  aug: "08",
+  august: "08",
+  sep: "09",
+  sept: "09",
+  september: "09",
+  oct: "10",
+  october: "10",
+  nov: "11",
+  november: "11",
+  dec: "12",
+  december: "12",
+  "ม.ค.": "01",
+  "ก.พ.": "02",
+  "มี.ค.": "03",
+  "เม.ย.": "04",
+  "พ.ค.": "05",
+  "มิ.ย.": "06",
+  "ก.ค.": "07",
+  "ส.ค.": "08",
+  "ก.ย.": "09",
+  "ต.ค.": "10",
+  "พ.ย.": "11",
+  "ธ.ค.": "12"
+};
+
+function getTodayBangkokDate(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Bangkok" });
+}
+
+function getMonthKeyFromDate(dateStr: string): string {
+  return dateStr.slice(0, 7);
+}
+
+function getCurrentBangkokMonthKey(): string {
+  return getTodayBangkokDate().slice(0, 7);
+}
+
+function formatMonthLabel(monthKey: string): string {
+  if (monthKey === "all") return "ทุกรอบเดือน";
+  const [yearStr, monthStr] = monthKey.split("-");
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  if (!year || !month) return monthKey;
+  const dt = new Date(Date.UTC(year, month - 1, 1));
+  return dt.toLocaleDateString("th-TH", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+});
+}
+
+function normalizeYear(rawYear: string): string {
+  const num = Number(rawYear);
+  if (rawYear.length === 2) {
+    return num >= 70 ? `19${rawYear}` : `20${rawYear}`;
+  }
+  if (num >= 2400) {
+    return String(num - 543);
+  }
+  return rawYear.padStart(4, "0");
+}
+
+function extractDatesFromOcrText(text: string): string[] {
+  const found = new Set<string>();
+  const cleaned = text.replace(/[|]/g, "/");
+
+  for (const m of cleaned.matchAll(/\b(20\d{2}|25\d{2})[./-](\d{1,2})[./-](\d{1,2})\b/g)) {
+    const y = normalizeYear(m[1]);
+    const mo = m[2].padStart(2, "0");
+    const d = m[3].padStart(2, "0");
+    found.add(`${y}-${mo}-${d}`);
+  }
+
+  for (const m of cleaned.matchAll(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})\b/g)) {
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const y = normalizeYear(m[3]);
+
+    if (a >= 1 && a <= 31 && b >= 1 && b <= 12) {
+      found.add(`${y}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`);
+    }
+    if (b >= 1 && b <= 31 && a >= 1 && a <= 12) {
+      found.add(`${y}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`);
+    }
+  }
+
+  for (const m of cleaned.matchAll(
+    /\b([A-Za-z]{3,9}|[ก-์]{1,3}\.[ก-์]{1,3}\.?)\s+(\d{1,2}),?\s+(20\d{2}|25\d{2})\b/g
+  )) {
+    const mo = MONTH_MAP[m[1].toLowerCase()];
+    if (!mo) continue;
+    found.add(`${normalizeYear(m[3])}-${mo}-${m[2].padStart(2, "0")}`);
+  }
+
+  for (const m of cleaned.matchAll(
+    /\b(\d{1,2})\s+([A-Za-z]{3,9}|[ก-์]{1,3}\.[ก-์]{1,3}\.?)\s+(20\d{2}|25\d{2})\b/g
+  )) {
+    const mo = MONTH_MAP[m[2].toLowerCase()];
+    if (!mo) continue;
+    found.add(`${normalizeYear(m[3])}-${mo}-${m[1].padStart(2, "0")}`);
+  }
+
+  return Array.from(found);
+}
+
+async function verifyImageDateMatchesToday(
+  dataUrl: string,
+  expectedDate: string
+): Promise<ImageDateCheck> {
+  const worker = await createWorker("eng+tha");
+  try {
+    const { data } = await worker.recognize(dataUrl);
+    const rawText = (data.text || "").trim();
+    const dates = extractDatesFromOcrText(rawText);
+
+    if (dates.includes(expectedDate)) {
+      return { status: "matched", detectedDate: expectedDate, rawText };
+    }
+
+    return {
+      status: "mismatch",
+      detectedDate: dates[0] ?? null,
+      rawText
+};
+  } finally {
+    await worker.terminate();
+  }
+}
+
+export function CheckInRoom({
+  members,
+  checkIns,
+  setCheckIns,
+  session,
+  canUploadEvidence = false,
+  onNotify
+}: {
+  members: Member[];
+  checkIns: CheckInRecord[];
+  setCheckIns: React.Dispatch<React.SetStateAction<CheckInRecord[]>>;
+  supabaseConfig: SupabaseConfig;
+  session: UserSession;
+  canUploadEvidence?: boolean;
+  onNotify: NotifyFn;
+  onAfterArchiveReset?: (payload: { monthKey: string; archive: MonthlyArchiveRecord }) => Promise<void> | void;
+}) {
+  const today = getTodayBangkokDate();
+  const [selectedMemberId, setSelectedMemberId] = useState<number>(
+    session.memberId ?? members[0]?.id ?? 0
+  );
+  const [slot, setSlot] = useState<CheckInRecord["session"]>("20.30");
+  const [note, setNote] = useState("");
+  const [evidenceDataUrl, setEvidenceDataUrl] = useState<string | undefined>();
+  const [evidenceName, setEvidenceName] = useState<string | undefined>();
+  const [dateCheck, setDateCheck] = useState<ImageDateCheck>({ status: "idle" });
+
+  const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
+  const canSaveCheckIn = canUploadEvidence && dateCheck.status === "matched";
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!canUploadEvidence) {
+      onNotify({
+        type: "error",
+        text: "กรุณากด Log in ด้วยชื่อในเมืองก่อนจึงจะแนบรูปได้ครับ"
+});
+      return;
+    }
+
+    try {
+      const compressed = await compressImageFile(file);
+      setEvidenceDataUrl(compressed.dataUrl);
+      setEvidenceName(compressed.fileName);
+      setDateCheck({ status: "scanning" });
+
+      const currentToday = getTodayBangkokDate();
+      const verified = await verifyImageDateMatchesToday(compressed.dataUrl, currentToday);
+      setDateCheck(verified);
+
+      if (verified.status === "matched") {
+        onNotify({
+          type: "success",
+          text: `ตรวจวันในรูปผ่านแล้ว (${currentToday}) พร้อมบันทึกเช็คชื่อ`
+});
+      } else {
+        const mismatchDate = "detectedDate" in verified ? verified.detectedDate : null;
+        onNotify({
+          type: "error",
+          text: mismatchDate
+            ? `วันในรูป (${mismatchDate}) ไม่ตรงกับวันนี้ (${currentToday}) ระบบจะไม่นับครับ`
+            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องตรงกับ ${currentToday}) ระบบจะไม่นับครับ`
+});
+      }
+    } catch (err) {
+      setDateCheck({ status: "idle" });
+      onNotify({
+        type: "error",
+        text: err instanceof Error ? err.message : "อ่านไฟล์รูปไม่สำเร็จ"
+});
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canUploadEvidence) {
+      onNotify({
+        type: "error",
+        text: "ต้องเข้าสู่ระบบ (Log in) ก่อนจึงจะส่งรูปเช็คชื่อได้ครับ"
+});
+      return;
+    }
+
+    const currentToday = getTodayBangkokDate();
+    const verifiedDate = dateCheck.status === "matched" ? dateCheck.detectedDate : null;
+    if (!evidenceDataUrl || !verifiedDate || verifiedDate !== currentToday) {
+      onNotify({
+        type: "error",
+        text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`
+});
+      return;
+    }
+
+    const memberId = session.memberId || selectedMemberId || members[0]?.id;
+    if (!memberId) {
+      onNotify({ type: "error", text: "ไม่พบรายชื่อสมาชิกในระบบ" });
+      return;
+    }
+
+    const newRecord: CheckInRecord = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      memberId,
+      date: currentToday,
+      session: slot,
+      evidenceDataUrl,
+      evidenceName,
+      note: note.trim() || undefined,
+      createdAt: new Date().toISOString()
+};
+
+    setCheckIns((prev) => [newRecord, ...prev]);
+    setNote("");
+    setEvidenceDataUrl(undefined);
+    setEvidenceName(undefined);
+    setDateCheck({ status: "idle" });
+    onNotify({ type: "success", text: "บันทึกการเช็คชื่อและนับคะแนนเรียบร้อยแล้ว" });
+  };
+
+  const handleDelete = (id: string) => {
+    if (!isAdmin) return;
+    setCheckIns((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  return (
+    <div className="space-y-6">
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-white">
+            <Camera className="h-5 w-5 text-red-400" />
+            <span>ส่งรูปหลักฐานเช็คชื่อ (ตรวจวันในรูปอัตโนมัติ)</span>
+          </h3>
+          {!canUploadEvidence && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
+              <Lock className="h-3.5 w-3.5" />
+              กรุณา Log in ก่อนส่งรูป
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">สมาชิก</label>
+            <select
+              disabled={!canUploadEvidence}
+              value={selectedMemberId}
+              onChange={(e) => setSelectedMemberId(Number(e.target.value))}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
+            >
+              {members.length === 0 ? (
+                <option value={0}>ยังไม่มีสมาชิก</option>
+              ) : (
+                members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">วันที่ในเว็บ (เรียลไทม์)</label>
+            <input
+              type="date"
+              readOnly
+              min={today}
+              max={today}
+              disabled={!canUploadEvidence}
+              value={today}
+              className="w-full cursor-not-allowed rounded-lg border border-zinc-800 bg-zinc-950/80 px-3.5 py-2.5 text-zinc-300 focus:outline-none disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">รอบเวลา</label>
+            <select
+              disabled={!canUploadEvidence}
+              value={slot}
+              onChange={(e) => setSlot(e.target.value as CheckInRecord["session"])}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
+            >
+              <option value="20.30">20.30</option>
+              <option value="23.30">23.30</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">
+              แนบรูปหลักฐาน (ต้องมีวันตรงกับ {today})
+            </label>
+            <label
+              className={`flex items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors ${
+                canUploadEvidence
+                  ? "cursor-pointer border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-red-500"
+                  : "cursor-not-allowed border-zinc-800 bg-zinc-950/60 text-zinc-500"
+              }`}
+            >
+              <Upload className="h-4 w-4" />
+              <span>
+                {evidenceName || (canUploadEvidence ? "เลือกรูปภาพ" : "ล็อกอยู่ (ต้อง Log in)")}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={!canUploadEvidence}
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">หมายเหตุ</label>
+            <input
+              type="text"
+              disabled={!canUploadEvidence}
+              placeholder="เพิ่มเติม (ถ้ามี)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
+            />
+          </div>
+        </div>
+
+        <DateVerifyBanner dateCheck={dateCheck} expectedDate={today} />
+
+        {evidenceDataUrl && (
+          <img
+            src={evidenceDataUrl}
+            alt="ตัวอย่างรูปหลักฐาน"
+            className="max-h-56 rounded-lg border border-zinc-800 object-contain"
+          />
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={!canSaveCheckIn}
+            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            <span>บันทึกเช็คชื่อ</span>
+          </button>
+        </div>
+      </form>
+
+      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
+        <div className="border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+          <h3 className="font-semibold text-white">ประวัติเช็คชื่อ ({checkIns.length})</h3>
+        </div>
+        <div className="divide-y divide-zinc-800/60">
+          {checkIns.length === 0 ? (
+            <div className="px-6 py-8 text-center text-sm text-zinc-500">ยังไม่มีรายการเช็คชื่อ</div>
+          ) : (
+            checkIns.map((item) => {
+              const m = members.find((x) => x.id === item.memberId);
+              return (
+                <div key={item.id} className="flex items-center justify-between gap-4 px-6 py-4">
+                  <div className="text-sm">
+                    <div className="font-medium text-white">
+                      {m?.name || `ID: ${item.memberId}`} • {item.date} ({item.session})
+                    </div>
+                    <div className="text-xs text-zinc-400">
+                      {item.evidenceName ? `ไฟล์: ${item.evidenceName}` : "ไม่มีไฟล์แนบ"}
+                      {item.note ? ` • ${item.note}` : ""}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(item.id)}
+                      className="rounded-md p-1.5 text-zinc-500 hover:bg-red-500/10 hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function RaidEvidenceRoom({
+  members,
+  raidLogs,
+  setRaidLogs,
+  session,
+  canUploadEvidence = false,
+  onNotify
+}: {
+  members: Member[];
+  raidLogs: RaidLogRecord[];
+  setRaidLogs: React.Dispatch<React.SetStateAction<RaidLogRecord[]>>;
+  supabaseConfig: SupabaseConfig;
+  session: UserSession;
+  canUploadEvidence?: boolean;
+  onNotify: NotifyFn;
+  onAfterArchiveReset?: (payload: { monthKey: string; archive: MonthlyArchiveRecord }) => Promise<void> | void;
+}) {
+  const today = getTodayBangkokDate();
+  const [type, setType] = useState<RaidLogRecord["type"]>("Airdrop");
+  const [filterType, setFilterType] = useState<"ทั้งหมด" | RaidLogRecord["type"]>("ทั้งหมด");
+  const [result, setResult] = useState<RaidLogRecord["result"]>("ชนะ");
+  const [selectedIds, setSelectedIds] = useState<number[]>(() =>
+    session.memberId ? [session.memberId] : []
+  );
+  const [lootNote, setLootNote] = useState("");
+  const [evidenceDataUrl, setEvidenceDataUrl] = useState<string | undefined>();
+  const [evidenceName, setEvidenceName] = useState<string | undefined>();
+  const [dateCheck, setDateCheck] = useState<ImageDateCheck>({ status: "idle" });
+
+  const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
+  const canSaveRaid = canUploadEvidence && dateCheck.status === "matched";
+
+  const toggleParticipant = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const selectAllParticipants = () => {
+    setSelectedIds(members.map((m) => m.id));
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    if (!canUploadEvidence) {
+      onNotify({
+        type: "error",
+        text: "กรุณากด Log in ด้วยชื่อในเมืองก่อนจึงจะแนบรูปได้ครับ"
+});
+      return;
+    }
+
+    try {
+      const compressed = await compressImageFile(file);
+      setEvidenceDataUrl(compressed.dataUrl);
+      setEvidenceName(compressed.fileName);
+      setDateCheck({ status: "scanning" });
+
+      const currentToday = getTodayBangkokDate();
+      const verified = await verifyImageDateMatchesToday(compressed.dataUrl, currentToday);
+      setDateCheck(verified);
+
+      if (verified.status === "matched") {
+        onNotify({
+          type: "success",
+          text: `ตรวจวันในรูปผ่านแล้ว (${currentToday}) พร้อมบันทึกและนับคะแนน`
+});
+      } else {
+        const mismatchDate = "detectedDate" in verified ? verified.detectedDate : null;
+        onNotify({
+          type: "error",
+          text: mismatchDate
+            ? `วันในรูป (${mismatchDate}) ไม่ตรงกับวันนี้ (${currentToday}) ระบบจะไม่นับครับ`
+            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องตรงกับ ${currentToday}) ระบบจะไม่นับครับ`
+});
+      }
+    } catch (err) {
+      setDateCheck({ status: "idle" });
+      onNotify({
+        type: "error",
+        text: err instanceof Error ? err.message : "อ่านไฟล์รูปไม่สำเร็จ"
+});
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canUploadEvidence) {
+      onNotify({
+        type: "error",
+        text: "ต้องเข้าสู่ระบบ (Log in) ก่อนจึงจะส่งรูปหลักฐานได้ครับ"
+});
+      return;
+    }
+
+    const currentToday = getTodayBangkokDate();
+    const verifiedDate = dateCheck.status === "matched" ? dateCheck.detectedDate : null;
+    if (!evidenceDataUrl || !verifiedDate || verifiedDate !== currentToday) {
+      onNotify({
+        type: "error",
+        text: `ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ (${currentToday}) เท่านั้น ระบบจึงจะนับให้ครับ`
+});
+      return;
+    }
+
+    const participants =
+      selectedIds.length > 0
+        ? selectedIds
+        : session.memberId
+          ? [session.memberId]
+          : members.map((m) => m.id);
+
+    const newLog: RaidLogRecord = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      type,
+      date: currentToday,
+      result,
+      participantIds: participants,
+      lootNote: lootNote.trim() || "-",
+      evidenceDataUrl,
+      evidenceName,
+      createdAt: new Date().toISOString()
+};
+
+    setRaidLogs((prev) => [newLog, ...prev]);
+    setLootNote("");
+    setEvidenceDataUrl(undefined);
+    setEvidenceName(undefined);
+    setDateCheck({ status: "idle" });
+    onNotify({ type: "success", text: `บันทึกหลักฐาน ${type} และนับคะแนนเรียบร้อยแล้ว` });
+  };
+
+  const handleDelete = (id: string) => {
+    if (!isAdmin) return;
+    setRaidLogs((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const countsByType = useMemo(() => {
+    const map: Record<RaidLogRecord["type"], number> = {
+      Airdrop: 0,
+      งัดร้าน: 0,
+      งัดธนาคาร: 0,
+      งัดร้านปืน: 0
+};
+    for (const r of raidLogs) {
+      map[r.type] = (map[r.type] || 0) + 1;
+    }
+    return map;
+  }, [raidLogs]);
+
+  const visibleLogs = useMemo(() => {
+    if (filterType === "ทั้งหมด") return raidLogs;
+    return raidLogs.filter((r) => r.type === filterType);
+  }, [raidLogs, filterType]);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {RAID_TYPES.map((t) => (
+          <button
+            key={t}
+            type="button"
+            onClick={() => setFilterType((prev) => (prev === t ? "ทั้งหมด" : t))}
+            className={`rounded-xl border p-4 text-left transition-colors ${
+              filterType === t
+                ? "border-red-500/60 bg-red-500/15"
+                : "border-zinc-800 bg-zinc-900/70 hover:border-zinc-700"
+            }`}
+          >
+            <div className="text-xs text-zinc-400">{t}</div>
+            <div className="mt-1 text-2xl font-bold text-white">{countsByType[t]} ครั้ง</div>
+          </button>
+        ))}
+      </div>
+
+      <form
+        onSubmit={handleSubmit}
+        className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-white">
+            <Crosshair className="h-5 w-5 text-red-400" />
+            <span>บันทึกหลักฐานแยกหมวด (ตรวจวันในรูปก่อนนับคะแนน)</span>
+          </h3>
+          {!canUploadEvidence && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
+              <Lock className="h-3.5 w-3.5" />
+              กรุณา Log in ก่อนส่งรูป
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">ประเภทงาน</label>
+            <select
+              disabled={!canUploadEvidence}
+              value={type}
+              onChange={(e) => setType(e.target.value as RaidLogRecord["type"])}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
+            >
+              {RAID_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">วันที่ในเว็บ (เรียลไทม์)</label>
+            <input
+              type="date"
+              readOnly
+              min={today}
+              max={today}
+              disabled={!canUploadEvidence}
+              value={today}
+              className="w-full cursor-not-allowed rounded-lg border border-zinc-800 bg-zinc-950/80 px-3.5 py-2.5 text-zinc-300 focus:outline-none disabled:opacity-50"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">ผลลัพธ์</label>
+            <select
+              disabled={!canUploadEvidence}
+              value={result}
+              onChange={(e) => setResult(e.target.value as RaidLogRecord["result"])}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
+            >
+              <option value="ชนะ">ชนะ</option>
+              <option value="แพ้">แพ้</option>
+              <option value="ถอนตัว">ถอนตัว</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label className="text-sm text-zinc-400">
+              ผู้เข้าร่วมงาน ({selectedIds.length} คน) — ใช้คิดคะแนนรางวัลสิ้นเดือน
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={!canUploadEvidence}
+                onClick={selectAllParticipants}
+                className="rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-200 hover:bg-zinc-700 disabled:opacity-40"
+              >
+                เลือกทั้งหมด
+              </button>
+              <button
+                type="button"
+                disabled={!canUploadEvidence}
+                onClick={() => setSelectedIds([])}
+                className="rounded bg-zinc-800 px-2.5 py-1 text-xs text-zinc-400 hover:bg-zinc-700 disabled:opacity-40"
+              >
+                ล้าง
+              </button>
+            </div>
+          </div>
+          {members.length === 0 ? (
+            <p className="text-xs text-zinc-500">ยังไม่มีสมาชิกในระบบ</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {members.map((m) => {
+                const checked = selectedIds.includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!canUploadEvidence}
+                    onClick={() => toggleParticipant(m.id)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
+                      checked
+                        ? "border-red-500/50 bg-red-500/20 text-red-200"
+                        : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700"
+                    }`}
+                  >
+                    {m.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">
+              แนบรูปหลักฐาน (ต้องมีวันตรงกับ {today})
+            </label>
+            <label
+              className={`flex items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm transition-colors ${
+                canUploadEvidence
+                  ? "cursor-pointer border-zinc-700 bg-zinc-950 text-zinc-200 hover:border-red-500"
+                  : "cursor-not-allowed border-zinc-800 bg-zinc-950/60 text-zinc-500"
+              }`}
+            >
+              <Upload className="h-4 w-4" />
+              <span>
+                {evidenceName || (canUploadEvidence ? "เลือกรูปภาพ" : "ล็อกอยู่ (ต้อง Log in)")}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={!canUploadEvidence}
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-sm text-zinc-400">หมายเหตุ (ไม่บังคับ)</label>
+            <input
+              type="text"
+              disabled={!canUploadEvidence}
+              placeholder="เพิ่มเติม (ถ้ามี)"
+              value={lootNote}
+              onChange={(e) => setLootNote(e.target.value)}
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
+            />
+          </div>
+        </div>
+
+        <DateVerifyBanner dateCheck={dateCheck} expectedDate={today} />
+
+        {evidenceDataUrl && (
+          <img
+            src={evidenceDataUrl}
+            alt="ตัวอย่างรูปหลักฐาน"
+            className="max-h-56 rounded-lg border border-zinc-800 object-contain"
+          />
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={!canSaveRaid}
+            className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:bg-zinc-800 disabled:text-zinc-500"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            <span>บันทึกหลักฐาน</span>
+          </button>
+        </div>
+      </form>
+
+      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+          <h3 className="font-semibold text-white">
+            ประวัติแยกหมวด ({visibleLogs.length}) — {filterType}
+          </h3>
+          {filterType !== "ทั้งหมด" && (
+            <button
+              type="button"
+              onClick={() => setFilterType("ทั้งหมด")}
+              className="text-xs text-red-400 hover:underline"
+            >
+              ดูทั้งหมด
+            </button>
+          )}
+        </div>
+        <div className="divide-y divide-zinc-800/60">
+          {visibleLogs.length === 0 ? (
+            <div className="px-6 py-8 text-center text-sm text-zinc-500">ยังไม่มีรายการ</div>
+          ) : (
+            visibleLogs.map((log) => {
+              const names = log.participantIds
+                .map((id) => members.find((m) => m.id === id)?.name)
+                .filter(Boolean);
+              return (
+                <div key={log.id} className="flex items-center justify-between gap-4 px-6 py-4">
+                  <div className="text-sm">
+                    <div className="font-medium text-white">
+                      <span className="mr-2 rounded bg-red-500/15 px-2 py-0.5 text-xs text-red-300">
+                        {log.type}
+                      </span>
+                      {log.date} •{" "}
+                      <span
+                        className={
+                          log.result === "ชนะ"
+                            ? "text-emerald-400"
+                            : log.result === "แพ้"
+                              ? "text-red-400"
+                              : "text-amber-400"
+                        }
+                      >
+                        {log.result}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xs text-zinc-400">
+                      ผู้เข้าร่วม {names.length} คน
+                      {names.length > 0 ? `: ${names.join(", ")}` : ""}
+                      {log.evidenceName ? ` • ไฟล์: ${log.evidenceName}` : ""}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(log.id)}
+                      className="rounded-md p-1.5 text-zinc-500 hover:bg-red-500/10 hover:text-red-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DateVerifyBanner({
+  dateCheck,
+  expectedDate
+}: {
+  dateCheck: ImageDateCheck;
+  expectedDate: string;
+}) {
+  if (dateCheck.status === "idle") {
+    return (
+      <div className="rounded-lg border border-zinc-800 bg-zinc-950/70 px-4 py-2.5 text-xs text-zinc-400">
+        ต้องแนบรูปที่มีวันเดือนปีตรงกับวันนี้ ({expectedDate}) ระบบจึงจะบันทึกและนับคะแนนให้
+      </div>
+    );
+  }
+
+  if (dateCheck.status === "scanning") {
+    return (
+      <div className="rounded-lg border border-zinc-700 bg-zinc-950 px-4 py-2.5 text-xs text-zinc-200">
+        กำลังตรวจวันเดือนปีในรูปด้วย OCR...
+      </div>
+    );
+  }
+
+  if (dateCheck.status === "matched") {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-xs text-emerald-300">
+        <ShieldCheck className="h-4 w-4 shrink-0" />
+        <span>ตรงกับวันในเว็บ ({dateCheck.detectedDate}) — ผ่านการตรวจและพร้อมนับคะแนน</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-2 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+      <div>
+        <div className="font-semibold">
+          ไม่นับคะแนน:{" "}
+          {dateCheck.detectedDate
+            ? `วันในรูปคือ ${dateCheck.detectedDate} แต่ในเว็บคือ ${expectedDate}`
+            : `อ่านวันเดือนปีในรูปไม่พบ (ต้องการ ${expectedDate})`}
+        </div>
+        {dateCheck.rawText && (
+          <div className="mt-0.5 text-[11px] text-red-200/70">
+            OCR อ่านได้: {dateCheck.rawText.replace(/\s+/g, " ").slice(0, 120)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function AttendanceSummaryDashboard({
+  members,
+  checkIns,
+  raidLogs,
+  setCheckIns,
+  setRaidLogs,
+  archives = [],
+  setArchives,
+  session,
+  onNotify,
+  onAfterArchiveReset
+}: {
+  members: Member[];
+  checkIns: CheckInRecord[];
+  raidLogs: RaidLogRecord[];
+  setCheckIns?: React.Dispatch<React.SetStateAction<CheckInRecord[]>>;
+  setRaidLogs?: React.Dispatch<React.SetStateAction<RaidLogRecord[]>>;
+  archives?: MonthlyArchiveRecord[];
+  setArchives?: React.Dispatch<React.SetStateAction<MonthlyArchiveRecord[]>>;
+  session?: UserSession;
+  onNotify?: NotifyFn;
+  onAfterArchiveReset?: (payload: { monthKey: string; archive: MonthlyArchiveRecord }) => Promise<void> | void;
+}) {
+  const currentMonth = getCurrentBangkokMonthKey();
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonth);
+  const [activeArchiveId, setActiveArchiveId] = useState<string | null>(null);
+
+  const isAdmin = Boolean(session?.authenticated) && session?.role === "Admin";
+
+  const monthOptions = useMemo(() => {
+    const keys = new Set<string>([currentMonth]);
+    for (const c of checkIns) {
+      if (c.date) keys.add(getMonthKeyFromDate(c.date));
+    }
+    for (const r of raidLogs) {
+      if (r.date) keys.add(getMonthKeyFromDate(r.date));
+    }
+    for (const a of archives) {
+      if (a.monthKey) keys.add(a.monthKey);
+    }
+    return Array.from(keys).sort((a, b) => b.localeCompare(a));
+  }, [currentMonth, checkIns, raidLogs, archives]);
+
+  const filteredCheckIns = useMemo(() => {
+    if (selectedMonth === "all") return checkIns;
+    return checkIns.filter((c) => getMonthKeyFromDate(c.date) === selectedMonth);
+  }, [checkIns, selectedMonth]);
+
+  const filteredRaidLogs = useMemo(() => {
+    if (selectedMonth === "all") return raidLogs;
+    return raidLogs.filter((r) => getMonthKeyFromDate(r.date) === selectedMonth);
+  }, [raidLogs, selectedMonth]);
+
+  const summaryByType = useMemo(() => {
+    const base: Record<RaidLogRecord["type"], { total: number; win: number }> = {
+      Airdrop: { total: 0, win: 0 },
+      งัดร้าน: { total: 0, win: 0 },
+      งัดธนาคาร: { total: 0, win: 0 },
+      งัดร้านปืน: { total: 0, win: 0 }
+};
+    for (const r of filteredRaidLogs) {
+      base[r.type].total += 1;
+      if (r.result === "ชนะ") base[r.type].win += 1;
+    }
+    return base;
+  }, [filteredRaidLogs]);
+
+  const rankedStats = useMemo(() => {
+    const rows = members.map((m) => {
+      const checkInCount = filteredCheckIns.filter((c) => c.memberId === m.id).length;
+      const joinedRaids = filteredRaidLogs.filter((r) => r.participantIds.includes(m.id));
+      const byType: Record<RaidLogRecord["type"], number> = {
+        Airdrop: 0,
+        งัดร้าน: 0,
+        งัดธนาคาร: 0,
+        งัดร้านปืน: 0
+};
+      let winCount = 0;
+
+      for (const r of joinedRaids) {
+        byType[r.type] = (byType[r.type] || 0) + 1;
+        if (r.result === "ชนะ") winCount += 1;
+      }
+
+      const score = checkInCount + joinedRaids.length;
+
+      return {
+        member: m,
+        checkInCount,
+        totalRaids: joinedRaids.length,
+        winCount,
+        score,
+        byType
+};
+    });
+
+    return rows.sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.totalRaids - a.totalRaids ||
+        b.checkInCount - a.checkInCount ||
+        a.member.name.localeCompare(b.member.name)
+    );
+  }, [members, filteredCheckIns, filteredRaidLogs]);
+
+  const handleResetMonth = async () => {
+    if (!isAdmin || !setCheckIns || !setRaidLogs) return;
+
+    const targetMonth = selectedMonth === "all" ? currentMonth : selectedMonth;
+    const ok = window.confirm(
+      `ยืนยันเก็บประวัติและรีเซ็ตคะแนนรอบ ${formatMonthLabel(targetMonth)} ใช่ไหม?\n` +
+        `ระบบจะบันทึกสรุป Top 3 ลงคลังประวัติก่อน แล้วล้างเช็คชื่อและหลักฐานของรอบนี้ (รายชื่อสมาชิกยังอยู่ครบ)`
+    );
+    if (!ok) return;
+
+    const monthCheckIns = checkIns.filter((c) => getMonthKeyFromDate(c.date) === targetMonth);
+    const monthRaids = raidLogs.filter((r) => getMonthKeyFromDate(r.date) === targetMonth);
+
+    const countsByType: Record<RaidLogRecord["type"], number> = {
+      Airdrop: 0,
+      งัดร้าน: 0,
+      งัดธนาคาร: 0,
+      งัดร้านปืน: 0
+};
+    for (const r of monthRaids) {
+      countsByType[r.type] = (countsByType[r.type] || 0) + 1;
+    }
+
+    const top3 = members
+      .map((m) => {
+        const cCount = monthCheckIns.filter((c) => c.memberId === m.id).length;
+        const rList = monthRaids.filter((r) => r.participantIds.includes(m.id));
+        return {
+          memberId: m.id,
+          name: m.name,
+          score: cCount + rList.length,
+          checkInCount: cCount,
+          totalRaids: rList.length
+};
+      })
+      .sort((a, b) => b.score - a.score || b.totalRaids - a.totalRaids)
+      .slice(0, 3)
+      .map((item, i) => ({ rank: i + 1, ...item }));
+
+    const archiveEntry: MonthlyArchiveRecord = {
+      id: `archive-${targetMonth}-${Date.now()}`,
+      monthKey: targetMonth,
+      archivedAt: new Date().toISOString(),
+      archivedBy: session?.role || "Admin",
+      totalCheckIns: monthCheckIns.length,
+      totalRaids: monthRaids.length,
+      countsByType,
+      top3
+};
+
+    if (setArchives) {
+      setArchives((prev) => [archiveEntry, ...prev]);
+    }
+
+    setCheckIns((prev) => prev.filter((c) => getMonthKeyFromDate(c.date) !== targetMonth));
+    setRaidLogs((prev) => prev.filter((r) => getMonthKeyFromDate(r.date) !== targetMonth));
+    setSelectedMonth(currentMonth);
+    setActiveArchiveId(archiveEntry.id);
+      if (onAfterArchiveReset) { await onAfterArchiveReset({ monthKey: targetMonth, archive: archiveEntry }); }
+
+    onNotify?.({
+      type: "success",
+      text: `เก็บประวัติรอบ ${formatMonthLabel(targetMonth)} และรีเซ็ตคะแนนเริ่มรอบใหม่แล้ว`
+});
+  };
+
+  const handleDeleteArchive = (archiveId: string) => {
+    if (!isAdmin || !setArchives) return;
+    const ok = window.confirm("ต้องการลบรายการคลังประวัติรอบเดือนนี้ใช่ไหม?");
+    if (!ok) return;
+    setArchives((prev) => prev.filter((a) => a.id !== archiveId));
+    if (activeArchiveId === archiveId) setActiveArchiveId(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-5 py-4 text-sm text-amber-200">
+        <div className="flex items-center gap-2.5">
+          <Trophy className="h-5 w-5 shrink-0 text-amber-400" />
+          <span className="font-semibold">
+            ผู้ที่ได้คะแนนเยอะที่สุด 3 อันดับแรกจะได้รับของรางวัลแก๊ง
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-xs text-amber-200/80">รอบเดือน:</label>
+          <select
+            value={selectedMonth}
+            onChange={(e) => setSelectedMonth(e.target.value)}
+            className="rounded-lg border border-amber-500/30 bg-zinc-950 px-3 py-1.5 text-xs text-white focus:outline-none"
+          >
+            <option value="all">ทุกรอบเดือน</option>
+            {monthOptions.map((key) => (
+              <option key={key} value={key}>
+                {formatMonthLabel(key)} ({key})
+              </option>
+            ))}
+          </select>
+
+          {isAdmin && setCheckIns && setRaidLogs && (
+            <button
+              type="button"
+              onClick={handleResetMonth}
+              className="rounded-lg border border-red-500/50 bg-red-600/20 px-3 py-1.5 text-xs font-semibold text-red-200 transition-colors hover:bg-red-600/35"
+            >
+              เก็บประวัติ & รีเซ็ตรอบเดือน
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {RAID_TYPES.map((t) => (
+          <div key={t} className="rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+            <p className="text-sm text-zinc-400">{t}</p>
+            <p className="mt-1 text-2xl font-bold text-white">{summaryByType[t].total} ครั้ง</p>
+            <p className="mt-0.5 text-xs text-emerald-400">ชนะ {summaryByType[t].win} ครั้ง</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+          <h3 className="flex items-center gap-2 text-lg font-bold text-white">
+            <Medal className="h-5 w-5 text-amber-400" />
+            <span>ตารางจัดอันดับคะแนน — {formatMonthLabel(selectedMonth)}</span>
+          </h3>
+          <span className="text-xs text-zinc-400">
+            เช็คชื่อรอบนี้ {filteredCheckIns.length} ครั้ง • งาน {filteredRaidLogs.length} ครั้ง
+          </span>
+        </div>
+
+        {rankedStats.length === 0 ? (
+          <div className="px-6 py-8 text-center text-sm text-zinc-500">ยังไม่มีรายชื่อสมาชิก</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-zinc-800 bg-zinc-950/60 text-xs uppercase text-zinc-400">
+                <tr>
+                  <th className="px-6 py-3">อันดับ</th>
+                  <th className="px-6 py-3">ชื่อในเมือง</th>
+                  <th className="px-6 py-3 text-right">คะแนนรวม</th>
+                  <th className="px-6 py-3 text-right">เช็คชื่อ</th>
+                  <th className="px-6 py-3 text-right">Airdrop</th>
+                  <th className="px-6 py-3 text-right">งัดร้าน</th>
+                  <th className="px-6 py-3 text-right">งัดธนาคาร</th>
+                  <th className="px-6 py-3 text-right">งัดร้านปืน</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-800/70">
+                {rankedStats.map((row, idx) => {
+                  const rank = idx + 1;
+                  const isTop3 = rank <= 3;
+                  return (
+                    <tr
+                      key={row.member.id}
+                      className={
+                        isTop3 ? "bg-amber-500/5 hover:bg-amber-500/10" : "hover:bg-zinc-900/60"
+                      }
+                    >
+                      <td className="px-6 py-3.5 font-bold">
+                        <span
+                          className={`inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 text-xs ${
+                            rank === 1
+                              ? "bg-amber-400/20 text-amber-300"
+                              : rank === 2
+                                ? "bg-zinc-300/20 text-zinc-200"
+                                : rank === 3
+                                  ? "bg-orange-500/20 text-orange-300"
+                                  : "bg-zinc-800 text-zinc-400"
+                          }`}
+                        >
+                          #{rank}
+                        </span>
+                      </td>
+                      <td className="px-6 py-3.5 font-semibold text-white">
+                        {row.member.name}
+                        {isTop3 && (
+                          <span className="ml-2 rounded bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
+                            รับรางวัลแก๊ง
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-6 py-3.5 text-right text-base font-bold text-emerald-400">
+                        {row.score}
+                      </td>
+                      <td className="px-6 py-3.5 text-right text-zinc-300">{row.checkInCount}</td>
+                      <td className="px-6 py-3.5 text-right text-zinc-300">
+                        {row.byType.Airdrop}
+                      </td>
+                      <td className="px-6 py-3.5 text-right text-zinc-300">
+                        {row.byType["งัดร้าน"]}
+                      </td>
+                      <td className="px-6 py-3.5 text-right text-zinc-300">
+                        {row.byType["งัดธนาคาร"]}
+                      </td>
+                      <td className="px-6 py-3.5 text-right text-zinc-300">
+                        {row.byType["งัดร้านปืน"]}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
+        <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+          <h3 className="text-base font-bold text-white">
+            คลังประวัติรอบเดือนที่เก็บไว้ ({archives.length})
+          </h3>
+          <span className="text-xs text-zinc-400">
+            {isAdmin ? "โหมดแอดมิน (ดูและลบคลังได้)" : "โหมดสมาชิก (ดูประวัติได้อย่างเดียว)"}
+          </span>
+        </div>
+
+        {archives.length === 0 ? (
+          <div className="px-6 py-6 text-center text-sm text-zinc-500">
+            ยังไม่มีประวัติรอบเดือนที่ถูกเก็บไว้
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-800/70">
+            {archives.map((arc) => {
+              const isOpen = activeArchiveId === arc.id;
+              return (
+                <div key={arc.id} className="px-6 py-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-white">
+                        รอบ {formatMonthLabel(arc.monthKey)} ({arc.monthKey})
+                      </div>
+                      <div className="text-xs text-zinc-400">
+                        เช็คชื่อ {arc.totalCheckIns} ครั้ง • งาน {arc.totalRaids} ครั้ง • เก็บโดย{" "}
+                        {arc.archivedBy}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveArchiveId(isOpen ? null : arc.id)}
+                        className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-zinc-200 hover:border-zinc-500"
+                      >
+                        {isOpen ? "ซ่อน Top 3" : "ดู Top 3"}
+                      </button>
+                      {isAdmin && setArchives && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteArchive(arc.id)}
+                          className="rounded-lg border border-red-500/30 bg-red-500/10 p-1.5 text-red-300 hover:bg-red-500/20"
+                          title="ลบคลังประวัติ"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {isOpen && (
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                      {arc.top3.map((t) => (
+                        <div
+                          key={t.memberId}
+                          className="rounded-lg border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs"
+                        >
+                          <div className="font-semibold text-amber-200">
+                            #{t.rank} {t.name}
+                          </div>
+                          <div className="mt-0.5 text-zinc-300">
+                            คะแนนรวม {t.score} (เช็คชื่อ {t.checkInCount} • งาน {t.totalRaids})
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
