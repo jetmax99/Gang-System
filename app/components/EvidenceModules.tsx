@@ -218,31 +218,100 @@ let __hudCropListener: ((url: string) => void) | null = null;
 function setHudCropPreviewUrl(url: string) {
   __hudCropListener?.(url);
 }
+const MONTH_MAP_JAN_DEC: Record<string, string> = {
+  JAN: "01",
+  FEB: "02",
+  MAR: "03",
+  APR: "04",
+  MAY: "05",
+  JUN: "06",
+  JUL: "07",
+  AUG: "08",
+  SEP: "09",
+  OCT: "10",
+  NOV: "11",
+  DEC: "12",
+};
+
+function normalizeOcrMonthToken(token: string): string | null {
+  const cleaned = token
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "")
+    .replace(/0/g, "O")
+    .replace(/1/g, "I")
+    .replace(/3/g, "E")
+    .replace(/5/g, "S");
+  const short3 = cleaned.slice(0, 3);
+  if (MONTH_MAP_JAN_DEC[short3]) return MONTH_MAP_JAN_DEC[short3];
+  for (const [abbr, mm] of Object.entries(MONTH_MAP_JAN_DEC)) {
+    if (cleaned.includes(abbr)) return mm;
+  }
+  return null;
+}
+
+function extractHudDateIso(text: string, fallbackYear: string): string | null {
+  const normalized = text.replace(/\s+/g, " ");
+  // Match "19 Dec" or "Dec 19" (with OCR-tolerant month tokens)
+  const dm = normalized.match(/\b([0-3]?\d)\s*([A-Za-z0-9]{3,5})\b/);
+  if (dm) {
+    const day = dm[1].padStart(2, "0");
+    const mm = normalizeOcrMonthToken(dm[2]);
+    if (mm && Number(day) >= 1 && Number(day) <= 31) {
+      return `${fallbackYear}-${mm}-${day}`;
+    }
+  }
+  const md = normalized.match(/\b([A-Za-z0-9]{3,5})\s*([0-3]?\d)\b/);
+  if (md) {
+    const mm = normalizeOcrMonthToken(md[1]);
+    const day = md[2].padStart(2, "0");
+    if (mm && Number(day) >= 1 && Number(day) <= 31) {
+      return `${fallbackYear}-${mm}-${day}`;
+    }
+  }
+  const iso = normalized.match(/\b(20\d{2})[-/](0[1-9]|1[0-2])[-/](0[1-9]|[12]\d|3[01])\b/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  return null;
+}
 async function verifyImageDateMatchesToday(
   dataUrl: string,
   expectedDate: string
 ): Promise<ImageDateCheck> {
   const worker = await createWorker("eng");
   try {
-    const presets: OcrCropPreset[] = ["bottom-right-clock", "bottom-right", "full"];
     const fallbackYear = expectedDate.slice(0, 4);
-    let lastRawText = "";
-    let lastDates: string[] = [];
+    const isAlreadyCropped = dataUrl.startsWith("data:image/png");
+    const presets: OcrCropPreset[] = isAlreadyCropped
+      ? ["full"]
+      : ["bottom-right-clock", "bottom-right", "full"];
+
+    let fallbackRawText = "";
+    let fallbackDates: string[] = [];
 
     for (const preset of presets) {
       const rawText = await recognizeWithPreset(worker, dataUrl, preset);
-      const dates = extractDatesFromOcrText(rawText, fallbackYear);
-      lastRawText = rawText;
-      lastDates = dates;
+      const extracted = extractDatesFromOcrText(rawText, fallbackYear);
+      const hudIso = extractHudDateIso(rawText, fallbackYear);
+      const dates = hudIso ? [hudIso, ...extracted] : extracted;
+
+      if (!fallbackRawText && rawText.trim()) {
+        fallbackRawText = rawText;
+        fallbackDates = dates;
+      }
+
       if (dates.includes(expectedDate)) {
         return { status: "matched", detectedDate: expectedDate, rawText };
+      }
+
+      if (dates.length > 0 && fallbackDates.length === 0) {
+        fallbackDates = dates;
+        fallbackRawText = rawText;
       }
     }
 
     return {
       status: "mismatch",
-      detectedDate: lastDates[0] ?? null,
-      rawText: lastRawText,
+      detectedDate: fallbackDates[0] ?? null,
+      rawText: fallbackRawText,
     };
   } finally {
     await worker.terminate();
@@ -313,7 +382,10 @@ export function CheckInRoom({
       setDateCheck({ status: "scanning" });
 
       const currentToday = getTodayBangkokDate();
-      const verified = await verifyImageDateMatchesToday(compressed.dataUrl, currentToday);
+      const hudCropped = await cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).catch(() => null);
+      if (hudCropped?.dataUrl) setHudCropPreviewUrl(hudCropped.dataUrl);
+      const ocrTargetUrl = hudCropped?.dataUrl || compressed.dataUrl;
+      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday);
       if (currentScanId !== scanIdRef.current) return;
 
       setDateCheck(verified);
@@ -645,7 +717,10 @@ export function RaidEvidenceRoom({
       setDateCheck({ status: "scanning" });
 
       const currentToday = getTodayBangkokDate();
-      const verified = await verifyImageDateMatchesToday(compressed.dataUrl, currentToday);
+      const hudCropped = await cropBottomRightDataUrl(compressed.dataUrl, "bottom-right-clock", 3.5, true).catch(() => null);
+      if (hudCropped?.dataUrl) setHudCropPreviewUrl(hudCropped.dataUrl);
+      const ocrTargetUrl = hudCropped?.dataUrl || compressed.dataUrl;
+      const verified = await verifyImageDateMatchesToday(ocrTargetUrl, currentToday);
       if (currentScanId !== scanIdRef.current) return;
 
       setDateCheck(verified);
