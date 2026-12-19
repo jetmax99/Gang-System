@@ -1,6 +1,5 @@
 "use client";
 import { GhostgangShowcase } from "./components/GhostgangShowcase";
-import { GangBanner } from "./components/GangBanner";
 import {
   deleteMemberFromCloud,
   fetchMembersFromCloud,
@@ -678,12 +677,7 @@ useEffect(() => {
         </aside>
 
         <main className="h-screen flex-1 overflow-y-auto bg-zinc-950 p-8">
-        <GangBanner
-          memberCount={members.length}
-          onlineCount={members.filter((m) => m.status === "Online").length}
-          onGoDashboard={() => setActiveTab?.("dashboard")}
-          onOpenLogin={() => setIsLoginModalOpen(true)}
-        />          <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
+<header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
             <div>
               <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
               <p className="mt-1 text-sm text-zinc-400">
