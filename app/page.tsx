@@ -1,4 +1,5 @@
 "use client";
+import { GhostgangShowcase } from "./components/GhostgangShowcase";
 import { GangBanner } from "./components/GangBanner";
 import {
   deleteMemberFromCloud,
@@ -601,8 +602,7 @@ useEffect(() => {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-zinc-950 font-sans text-zinc-100">
-      <div
+    <div className="relative min-h-screen w-full overflow-hidden bg-zinc-950 font-sans text-zinc-100">      <div
         className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/90 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-red-950/80 backdrop-blur-3xl transition-transform duration-1000 ease-in-out ${
           hasStarted ? "pointer-events-none -translate-y-full" : "translate-y-0"
         }`}
@@ -1055,8 +1055,7 @@ function AccountPanel({
   };
 
   return (
-    <div className="space-y-6 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
+    <div className="space-y-6 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">      <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4">
         <div>
           <label className="block text-sm font-medium text-white">
             จำนวนสมาชิกสูงสุดในแก๊ง
@@ -1212,8 +1211,7 @@ function BackupPanel({
   onClearLocal: () => void;
 }) {
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
-      <div className="flex items-center gap-2.5">
+    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">      <div className="flex items-center gap-2.5">
         <Database className="h-5 w-5 text-red-400" />
         <h3 className="text-lg font-bold text-white">สำรองและกู้คืนข้อมูล (JSON)</h3>
       </div>
@@ -1278,8 +1276,7 @@ function SupabasePanel({
   onPull: () => void;
 }) {
   return (
-    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-6">      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold text-white">ซิงก์ข้อมูลบนคลาวด์ (Supabase)</h3>
           <p className="text-sm text-zinc-400">
@@ -1378,8 +1375,7 @@ function StatCard({
   value: string;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
-      <div className={`rounded-lg p-3 ${iconClass}`}>{icon}</div>
+    <div className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">      <div className={`rounded-lg p-3 ${iconClass}`}>{icon}</div>
       <div>
         <p className="text-sm text-zinc-400">{label}</p>
         <p className="text-2xl font-bold">{value}</p>
@@ -1398,8 +1394,7 @@ function StatusBadge({ status }: { status: Member["status"] }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${styles.wrapper}`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />
+    >      <span className={`h-1.5 w-1.5 rounded-full ${styles.dot}`} />
       {status}
     </span>
   );
@@ -1421,8 +1416,7 @@ function MemberSection({
   onResetPin: (member: Member) => void;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
-      <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
+    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">      <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${badgeColor}`}>
           {data.length} คน
@@ -1453,8 +1447,7 @@ function MemberSection({
               {data.map((member, index) => {
                 const sysRole = resolveAccountRoleByName(member.name);
                 return (
-                  <tr key={member.id} className="transition-colors hover:bg-zinc-800/40">
-                    <td className="px-6 py-3.5 text-zinc-500">{index + 1}</td>
+                  <tr key={member.id} className="transition-colors hover:bg-zinc-800/40">                    <td className="px-6 py-3.5 text-zinc-500">{index + 1}</td>
                     <td className="px-6 py-3.5">
                       <div className="font-medium text-zinc-100">{member.name}</div>
                       <div className="text-xs text-zinc-500">{member.nickname}</div>
@@ -1535,8 +1528,7 @@ function AddMemberModal({
     members.some((m) => normalizeCityName(m.name) === normalizeCityName(trimmedName));
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">      <div className="w-full max-w-md overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h3 className="text-lg font-bold text-white">เพิ่มสมาชิก (Register)</h3>
           <button onClick={onClose} className="text-zinc-400 transition-colors hover:text-white">
@@ -1670,8 +1662,7 @@ function LoginModal({
   onClose: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">      <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h3 className="text-lg font-bold text-white">เข้าสู่ระบบสมาชิก</h3>
           <button onClick={onClose} className="text-zinc-400 transition-colors hover:text-white">

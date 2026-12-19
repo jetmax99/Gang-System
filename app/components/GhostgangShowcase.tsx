@@ -1,0 +1,211 @@
+"use client";
+
+import { useState } from "react";
+
+type GhostgangShowcaseProps = {
+  memberCount: number;
+  onlineCount: number;
+  checkInCount: number;
+  leaveCount: number;
+  onOpenLogin: () => void;
+  onOpenRegister: () => void;
+  onJumpSection: (sectionId: string) => void;
+};
+
+export function GhostgangShowcase({
+  memberCount,
+  onlineCount,
+  checkInCount,
+  leaveCount,
+  onOpenLogin,
+  onOpenRegister,
+  onJumpSection,
+}: GhostgangShowcaseProps) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  if (collapsed) {
+    return (
+      <div className="mb-4 flex items-center justify-between rounded-2xl border border-zinc-800 bg-zinc-950/90 px-4 py-2.5 text-xs text-zinc-300">
+        <span className="font-semibold tracking-wide text-red-400">GHOSTGANG SHOWCASE</span>
+        <button
+          type="button"
+          onClick={() => setCollapsed(false)}
+          className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1 text-zinc-100 hover:border-red-500/60"
+        >
+          เปิดหน้าแรก
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-8 space-y-5">
+      {/* Floating Top Pill Navbar */}
+      <header className="sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800/90 bg-zinc-950/85 px-4 py-2.5 shadow-xl backdrop-blur-md">
+        <div className="flex items-center gap-3">
+          <img
+            src="/logo-ghostgang.png"
+            alt="Ghostgang"
+            className="h-8 w-auto object-contain"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).style.display = "none";
+            }}
+          />
+          <span className="text-sm font-extrabold tracking-wider text-white">GHOSTGANG</span>
+          <nav className="hidden items-center gap-1 md:flex">
+            <button
+              type="button"
+              onClick={() => onJumpSection("gang-showcase-top")}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-red-400 bg-red-500/10"
+            >
+              หน้าแรก
+            </button>
+            <button
+              type="button"
+              onClick={() => onJumpSection("gang-main-workspace")}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            >
+              Dashboard
+            </button>
+            <button
+              type="button"
+              onClick={() => onJumpSection("gang-main-workspace")}
+              className="rounded-lg px-3 py-1.5 text-xs font-medium text-zinc-300 hover:bg-zinc-900 hover:text-white"
+            >
+              เช็คชื่อ
+            </button>
+          </nav>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCollapsed(true)}
+            className="rounded-lg border border-zinc-800 px-2.5 py-1.5 text-xs text-zinc-400 hover:text-white"
+          >
+            ย่อ
+          </button>
+          <button
+            type="button"
+            onClick={onOpenRegister}
+            className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:border-zinc-500"
+          >
+            สมัครสมาชิก
+          </button>
+          <button
+            type="button"
+            onClick={onOpenLogin}
+            className="rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
+          >
+            เข้าสู่ระบบ
+          </button>
+        </div>
+      </header>
+
+      {/* Hero Banner */}
+      <section
+        id="gang-showcase-top"
+        className="relative overflow-hidden rounded-3xl border border-red-900/40 bg-gradient-to-r from-[#090b10] via-[#14090c] to-[#2b0910] p-6 md:p-10 shadow-2xl"
+      >
+        <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-red-600/20 blur-3xl" />
+        <div className="grid items-center gap-6 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-xs text-red-200">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              WELCOME TO GHOSTGANG HUB
+            </div>
+            <h1 className="text-3xl font-black tracking-tight text-white md:text-5xl">
+              GHOSTGANG <span className="text-red-500">SYSTEM</span>
+            </h1>
+            <p className="max-w-xl text-sm text-zinc-300 md:text-base">
+              ศูนย์รวมเช็คชื่อรายรอบ ตรวจชั่วโมง ห้องแจ้งลา และรายชื่อสมาชิกแก๊งแบบเรียลไทม์
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => onJumpSection("gang-main-workspace")}
+                className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-red-950/60 transition hover:bg-red-500"
+              >
+                ENTER DASHBOARD
+              </button>
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="rounded-xl border border-zinc-700 bg-black/50 px-5 py-2.5 text-sm font-semibold text-zinc-100 transition hover:border-red-500/60"
+              >
+                เข้าสู่ระบบสมาชิก
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-black/55 p-6 text-center backdrop-blur">
+              <img
+                src="/logo-ghostgang.png"
+                alt="Ghostgang Emblem"
+                className="max-h-28 w-auto object-contain"
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).style.display = "none";
+                }}
+              />
+              <div className="mt-3 text-xs font-semibold tracking-[0.25em] text-red-300">
+                GHOSTGANG.VERCEL.APP
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4-Column Stat Strip */}
+      <section className="grid grid-cols-2 gap-3 rounded-2xl border border-zinc-800 bg-zinc-950/90 p-3 md:grid-cols-4">
+        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 px-4 py-3">
+          <div className="text-xs text-zinc-400">สมาชิกทั้งหมด</div>
+          <div className="mt-1 text-xl font-extrabold text-white tabular-nums">{memberCount} คน</div>
+        </div>
+        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 px-4 py-3">
+          <div className="text-xs text-zinc-400">ออนไลน์ตอนนี้</div>
+          <div className="mt-1 text-xl font-extrabold text-emerald-400 tabular-nums">{onlineCount} คน</div>
+        </div>
+        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 px-4 py-3">
+          <div className="text-xs text-zinc-400">เช็คชื่อแล้ว</div>
+          <div className="mt-1 text-xl font-extrabold text-red-400 tabular-nums">{checkInCount} รายการ</div>
+        </div>
+        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 px-4 py-3">
+          <div className="text-xs text-zinc-400">คำขอลา</div>
+          <div className="mt-1 text-xl font-extrabold text-amber-300 tabular-nums">{leaveCount} รายการ</div>
+        </div>
+      </section>
+
+      {/* 2-Column Featured Zone Cards */}
+      <section className="grid gap-4 md:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => onJumpSection("gang-main-workspace")}
+          className="group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-2xl border border-red-900/50 bg-gradient-to-br from-[#12161f] via-[#1a0b10] to-[#3b0c16] p-5 text-left transition hover:border-red-500/70"
+        >
+          <span className="inline-flex w-fit rounded-md bg-black/60 px-2.5 py-1 text-xs font-semibold text-red-200">
+            {memberCount} สมาชิก
+          </span>
+          <div>
+            <div className="text-xl font-black tracking-wide text-white">ROSTER & CHECK-IN</div>
+            <div className="text-xs text-zinc-300">รายชื่อแก๊ง • ส่งรูปหลักฐานเช็คชื่อ • รอบ 20:30</div>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onJumpSection("gang-main-workspace")}
+          className="group relative flex min-h-[132px] flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-gradient-to-br from-[#0f172a] via-[#111827] to-[#271018] p-5 text-left transition hover:border-red-500/70"
+        >
+          <span className="inline-flex w-fit rounded-md bg-black/60 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+            {onlineCount} ออนไลน์
+          </span>
+          <div>
+            <div className="text-xl font-black tracking-wide text-white">OPERATIONS & DASHBOARD</div>
+            <div className="text-xs text-zinc-300">ห้องแจ้งลา • ทรัพยากร • Airdrop & สรุปชั่วโมง</div>
+          </div>
+        </button>
+      </section>
+    </div>
+  );
+}
