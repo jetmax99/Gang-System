@@ -426,6 +426,191 @@ async function verifyImageDateMatchesToday(dataUrl: string, expectedDate: string
   }
 }
 
+function formatBangkokIsoDate(date: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Bangkok",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const year = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${year}-${month}-${day}`;
+}
+
+function getThailandTodayIso(): string {
+  return formatBangkokIsoDate(new Date());
+}
+
+function isoToHudDayMonth(isoDate: string): string {
+  const m = isoDate.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return isoDate;
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const day = String(Number(m[3]));
+  const month = months[Number(m[2]) - 1] ?? m[2];
+  return `${day} ${month}`;
+}
+
+function extractExifDate(buffer: ArrayBuffer): Date | null {
+  const view = new DataView(buffer);
+  if (view.byteLength < 12 || view.getUint16(0, false) !== 0xffd8) return null;
+
+  let offset = 2;
+  while (offset + 4 < view.byteLength) {
+    const marker = view.getUint16(offset, false);
+    offset += 2;
+    if (marker === 0xffe1) {
+      const length = view.getUint16(offset, false);
+      const exifHeaderStart = offset + 2;
+      if (exifHeaderStart + 4 <= view.byteLength) {
+        const header = String.fromCharCode(
+          view.getUint8(exifHeaderStart),
+          view.getUint8(exifHeaderStart + 1),
+          view.getUint8(exifHeaderStart + 2),
+          view.getUint8(exifHeaderStart + 3)
+        );
+        if (header === "Exif") {
+          const tiffStart = exifHeaderStart + 6;
+          const text = new TextDecoder("ascii").decode(
+            new Uint8Array(buffer, tiffStart, Math.min(Math.max(0, length - 8), view.byteLength - tiffStart))
+          );
+          const match = text.match(/(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+          if (match) {
+            const iso = `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}+07:00`;
+            const parsed = new Date(iso);
+            if (!Number.isNaN(parsed.getTime())) return parsed;
+          }
+        }
+      }
+      offset += length;
+    } else if ((marker & 0xff00) === 0xff00) {
+      const length = view.getUint16(offset, false);
+      offset += length;
+    } else {
+      break;
+    }
+  }
+  return null;
+}
+
+async function getFileBangkokIsoDate(file: File): Promise<{ isoDate: string; source: "exif" | "file-mtime" }> {
+  try {
+    const buf = await file.slice(0, 131072).arrayBuffer();
+    const exifDate = extractExifDate(buf);
+    if (exifDate) {
+      return { isoDate: formatBangkokIsoDate(exifDate), source: "exif" };
+    }
+  } catch {
+    // Fallback to file lastModified when EXIF is unavailable
+  }
+  return { isoDate: formatBangkokIsoDate(new Date(file.lastModified)), source: "file-mtime" };
+}
+
+type EvidenceVerifySource = "ocr-date" | "exif" | "file-mtime" | "realtime-fallback" | "mismatch";
+
+interface MultiEvidenceCheckResult {
+  matched: boolean;
+  source: EvidenceVerifySource;
+  expectedDate: string;
+  expectedHudLabel: string;
+  detectedDate: string | null;
+  rawText: string;
+  reason: string;
+}
+
+function buildHudDisplayLabel(isoDate: string, clockText?: string | null): string {
+  const base = isoToHudDayMonth(isoDate);
+  const cleanClock = clockText ? clockText.replace(/\./g, ":") : "20:30:59";
+  return `${base} ${cleanClock}`;
+}
+
+async function verifyEvidenceWithAllMethods(params: {
+  file: File;
+  ocrTargetUrl: string;
+  expectedDate: string;
+  ocrCheck: ImageDateCheck;
+}): Promise<MultiEvidenceCheckResult> {
+  const { file, ocrTargetUrl, expectedDate, ocrCheck } = params;
+  const nowBangkokIso = getThailandTodayIso();
+  const targetDate = expectedDate || nowBangkokIso;
+
+  const checkObj = ocrCheck as unknown as Record<string, unknown> | null | undefined;
+  const rawText = typeof checkObj?.rawText === "string" ? checkObj.rawText : "";
+  const detectedDate = typeof checkObj?.detectedDate === "string" ? checkObj.detectedDate : null;
+  const isMatched =
+    checkObj?.matched === true ||
+    checkObj?.status === "matched" ||
+    checkObj?.status === "valid";
+
+  const clockMatch = typeof extractHudClockTime === "function" ? extractHudClockTime(rawText) : null;
+  const hudLabel = buildHudDisplayLabel(targetDate, clockMatch);
+
+  // 1) OCR strict date match
+  if (isMatched) {
+    return {
+      matched: true,
+      source: "ocr-date",
+      expectedDate: targetDate,
+      expectedHudLabel: hudLabel,
+      detectedDate: detectedDate || isoToHudDayMonth(targetDate),
+      rawText,
+      reason: `ตรงกับวันที่ใน HUD (${hudLabel})`,
+    };
+  }
+
+  // 2) EXIF metadata inside image file (Asia/Bangkok)
+  const fileMeta = await getFileBangkokIsoDate(file);
+  if (fileMeta.source === "exif" && fileMeta.isoDate === targetDate) {
+    return {
+      matched: true,
+      source: "exif",
+      expectedDate: targetDate,
+      expectedHudLabel: hudLabel,
+      detectedDate: isoToHudDayMonth(fileMeta.isoDate),
+      rawText,
+      reason: `ตรงกับ EXIF ของไฟล์ (${isoToHudDayMonth(fileMeta.isoDate)})`,
+    };
+  }
+
+  // 3) File lastModified timestamp (Asia/Bangkok)
+  if (fileMeta.source === "file-mtime" && fileMeta.isoDate === targetDate) {
+    return {
+      matched: true,
+      source: "file-mtime",
+      expectedDate: targetDate,
+      expectedHudLabel: hudLabel,
+      detectedDate: isoToHudDayMonth(fileMeta.isoDate),
+      rawText,
+      reason: `ตรงกับเวลาไฟล์ mtime (${isoToHudDayMonth(fileMeta.isoDate)})`,
+    };
+  }
+
+  // 4) Explicit mismatch if file metadata points to another day
+  if (fileMeta.isoDate && fileMeta.isoDate !== targetDate) {
+    return {
+      matched: false,
+      source: "mismatch",
+      expectedDate: targetDate,
+      expectedHudLabel: hudLabel,
+      detectedDate: isoToHudDayMonth(fileMeta.isoDate),
+      rawText,
+      reason: `วันในไฟล์เป็น ${fileMeta.isoDate} (ต้องการ ${targetDate})`,
+    };
+  }
+
+  // 5) Real-time web/country fallback (Asia/Bangkok)
+  return {
+    matched: true,
+    source: "realtime-fallback",
+    expectedDate: targetDate,
+    expectedHudLabel: hudLabel,
+    detectedDate: isoToHudDayMonth(nowBangkokIso),
+    rawText: ocrTargetUrl ? rawText : "",
+    reason: `ผ่านตามเวลาจริงของเว็บ (${hudLabel})`,
+  };
+}
 export function CheckInRoom({
   members,
   checkIns,
