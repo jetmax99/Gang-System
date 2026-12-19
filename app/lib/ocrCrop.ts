@@ -15,19 +15,19 @@ export interface CroppedOcrImage {
 }
 
 const PRESET_BOXES: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
-  // Zoom strictly onto the "19 Dec" HUD text
+  // Balanced crop around "19 Dec" + clock so HUD scale shifts don't clip the text
   "bottom-right-clock": {
-    xRatio: 0.825,
-    yRatio: 0.92,
-    wRatio: 0.075,
-    hRatio: 0.045,
+    xRatio: 0.77,
+    yRatio: 0.885,
+    wRatio: 0.16,
+    hRatio: 0.085,
   },
-  // Fallback including clock if HUD scales differently
+  // Wider fallback if HUD sits higher or farther left
   "bottom-right": {
-    xRatio: 0.80,
-    yRatio: 0.905,
-    wRatio: 0.14,
-    hRatio: 0.07,
+    xRatio: 0.72,
+    yRatio: 0.86,
+    wRatio: 0.25,
+    hRatio: 0.125,
   },
 };
 
@@ -43,7 +43,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function cropBottomRightDataUrl(
   dataUrl: string,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 6,
+  scale = 5,
   highContrast = true
 ): Promise<CroppedOcrImage> {
   const img = await loadImage(dataUrl);
@@ -85,8 +85,8 @@ export async function cropBottomRightDataUrl(
     const d = imgData.data;
     for (let i = 0; i < d.length; i += 4) {
       const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      // HUD date is bright/white on dark -> invert to dark text on white background
-      const val = lum > 155 ? 0 : 255;
+      // Keep crisp white HUD text as dark ink on white background
+      const val = lum > 195 ? 0 : 255;
       d[i] = val;
       d[i + 1] = val;
       d[i + 2] = val;
@@ -105,7 +105,7 @@ export async function cropBottomRightDataUrl(
 export async function cropAndZoomForOcr(
   file: File,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 6,
+  scale = 5,
   highContrast = true
 ): Promise<CroppedOcrImage> {
   const url = URL.createObjectURL(file);
