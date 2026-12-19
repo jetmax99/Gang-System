@@ -15,19 +15,19 @@ export interface CroppedOcrImage {
 }
 
 const PRESET_BOXES: Record<Exclude<OcrCropPreset, "full">, CropBox> = {
-  // Covers the bottom-right HUD date + clock strip cleanly across resolutions
+  // Zoom strictly onto the "19 Dec" HUD text
   "bottom-right-clock": {
-    xRatio: 0.72,
-    yRatio: 0.87,
-    wRatio: 0.26,
-    hRatio: 0.13,
+    xRatio: 0.825,
+    yRatio: 0.92,
+    wRatio: 0.075,
+    hRatio: 0.045,
   },
-  // Wider fallback if HUD scale shifts slightly
+  // Fallback including clock if HUD scales differently
   "bottom-right": {
-    xRatio: 0.65,
-    yRatio: 0.82,
-    wRatio: 0.35,
-    hRatio: 0.18,
+    xRatio: 0.80,
+    yRatio: 0.905,
+    wRatio: 0.14,
+    hRatio: 0.07,
   },
 };
 
@@ -43,7 +43,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 export async function cropBottomRightDataUrl(
   dataUrl: string,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 4.5,
+  scale = 6,
   highContrast = true
 ): Promise<CroppedOcrImage> {
   const img = await loadImage(dataUrl);
@@ -73,16 +73,26 @@ export async function cropBottomRightDataUrl(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable");
 
-  // White padding helps Tesseract single-line/block OCR on small HUD text
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, outW, outH);
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  if (highContrast) {
-    ctx.filter = "grayscale(1) contrast(1.35) brightness(1.1)";
-  }
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+  if (highContrast && preset !== "full") {
+    const imgData = ctx.getImageData(0, 0, outW, outH);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      // HUD date is bright/white on dark -> invert to dark text on white background
+      const val = lum > 155 ? 0 : 255;
+      d[i] = val;
+      d[i + 1] = val;
+      d[i + 2] = val;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  }
 
   return {
     dataUrl: canvas.toDataURL("image/png"),
@@ -95,7 +105,7 @@ export async function cropBottomRightDataUrl(
 export async function cropAndZoomForOcr(
   file: File,
   preset: OcrCropPreset = "bottom-right-clock",
-  scale = 4.5,
+  scale = 6,
   highContrast = true
 ): Promise<CroppedOcrImage> {
   const url = URL.createObjectURL(file);
