@@ -281,6 +281,16 @@ useEffect(() => {
       accountRole: assignedRole,
     };
 
+    const synced = await upsertMemberToCloud(newMember);
+    if (!synced) {
+      console.error("[handleRegisterMember] failed to sync new member:", newMember.id);
+      setStatusMessage({
+        type: "error",
+        text: "Sync failed. Please check console and try again.",
+      });
+      return;
+    }
+
     setMembers((prev) => [...prev, newMember]);
     setSession({
       role: assignedRole,
