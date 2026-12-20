@@ -508,7 +508,23 @@ export default function GangDashboard() {
         }
       })
       .catch(() => {});
-    return () => {
+    useEffect(() => {
+    const syncHeaderAvatar = () => {
+      const img = discordHeaderRef.current?.querySelector("img") as HTMLImageElement | null;
+      const src = img?.currentSrc || img?.getAttribute("src") || "";
+      if (src) {
+        setHeaderDiscordAvatar((prev: string) => (prev === src ? prev : src));
+      } else if (discordProfile?.avatarUrl) {
+        setHeaderDiscordAvatar((prev: string) =>
+          prev === discordProfile.avatarUrl ? prev : discordProfile.avatarUrl || ""
+        );
+      }
+    };
+    syncHeaderAvatar();
+    const timer = window.setTimeout(syncHeaderAvatar, 400);
+    return () => window.clearTimeout(timer);
+  }, [discordProfile, ghostDossierTarget]);
+  return () => {
       active = false;
     };
   }, [supabaseConfig]);
@@ -2131,20 +2147,6 @@ function LoginModal({
   onSubmit: (e: React.FormEvent) => void;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    const syncHeaderAvatar = () => {
-      const img = discordHeaderRef.current?.querySelector("img") as HTMLImageElement | null;
-      const src = img?.currentSrc || img?.getAttribute("src") || "";
-      if (src) {
-        setHeaderDiscordAvatar((prev) => (prev === src ? prev : src));
-      } else if (discordProfile?.avatarUrl) {
-        setHeaderDiscordAvatar((prev) => (prev === discordProfile.avatarUrl ? prev : discordProfile.avatarUrl || ""));
-      }
-    };
-    syncHeaderAvatar();
-    const timer = window.setTimeout(syncHeaderAvatar, 400);
-    return () => window.clearTimeout(timer);
-  }, [discordProfile, ghostDossierTarget]);
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
