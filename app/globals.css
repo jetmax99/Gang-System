@@ -66,280 +66,154 @@ body {
   .hud-pulse { animation: none; }
   .hud-card { transition: none; }
 }
-/* GHOST_HUD_MOTION_V1 */
-@keyframes ghostSheen {
-  0% { transform: translateX(-140%) skewX(-20deg); }
-  100% { transform: translateX(260%) skewX(-20deg); }
+
+/* GHOST_HUD_MOTION_V4_ORBITAL */
+@keyframes shipGridDrift {
+  0% { background-position: 0px 0px, 0px 0px; }
+  100% { background-position: 48px 48px, -48px 48px; }
 }
 
-@keyframes ghostPulseRing {
-  0% { transform: scale(0.9); opacity: 0.85; }
-  70% { transform: scale(2.1); opacity: 0; }
-  100% { transform: scale(2.1); opacity: 0; }
+@keyframes shipBeamSweep {
+  0% { transform: translateX(-160%) skewX(-24deg); opacity: 0; }
+  30% { opacity: 0.55; }
+  100% { transform: translateX(280%) skewX(-24deg); opacity: 0; }
 }
 
-.ghost-hud-card {
+@keyframes shipPulse {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  75% { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+
+@keyframes shipSpringHover {
+  0%   { transform: translateY(0) scale(1); }
+  35%  { transform: translateY(-5px) scale(1.05, 0.96); }
+  65%  { transform: translateY(-2px) scale(0.98, 1.03); }
+  100% { transform: translateY(-3px) scale(1.02); }
+}
+
+.ship-bridge-bg {
+  background-color: #05060a;
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(239, 68, 68, 0.22), transparent 65%),
+    radial-gradient(circle at 88% 20%, rgba(34, 211, 238, 0.09), transparent 45%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+  animation: shipGridDrift 24s linear infinite;
+}
+
+.ship-panel {
   position: relative;
   overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 10% 0%, rgba(239, 68, 68, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(24, 24, 27, 0.92), rgba(9, 9, 11, 0.96));
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  background: linear-gradient(155deg, rgba(17, 20, 29, 0.94), rgba(6, 8, 13, 0.98));
+  border: 1px solid rgba(248, 113, 113, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 14px 34px -18px rgba(0, 0, 0, 0.9);
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
+    inset 0 1px 0 rgba(165, 243, 252, 0.14),
+    inset 0 -1px 0 rgba(239, 68, 68, 0.25),
+    0 20px 45px -24px rgba(0, 0, 0, 0.95);
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
 }
 
-.ghost-hud-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(248, 113, 113, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 20px 44px -16px rgba(220, 38, 38, 0.35);
+.ship-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: linear-gradient(180deg, #22d3ee, #ef4444, #f59e0b);
+  opacity: 0.75;
 }
 
-.ghost-btn-pop {
+.ship-panel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(34, 211, 238, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(165, 243, 252, 0.24),
+    0 24px 55px -20px rgba(239, 68, 68, 0.35);
+}
+
+.ship-btn {
   position: relative;
   overflow: hidden;
-  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease, filter 200ms ease;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  background: linear-gradient(135deg, #ef4444 0%, #991b1b 58%, #0e7490 140%);
+  border: 1px solid rgba(254, 202, 202, 0.45);
+  box-shadow: 0 0 24px rgba(239, 68, 68, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease, filter 200ms ease;
 }
 
-.ghost-btn-pop::after {
+.ship-btn::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
-  transform: translateX(-140%) skewX(-20deg);
+  width: 48%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  transform: translateX(-160%) skewX(-24deg);
   pointer-events: none;
 }
 
-.ghost-btn-pop:hover {
-  transform: translateY(-2px) scale(1.03);
-  box-shadow: 0 10px 26px -6px rgba(239, 68, 68, 0.6);
+.ship-btn:hover {
+  animation: shipSpringHover 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 0 0 34px rgba(239, 68, 68, 0.6), 0 0 16px rgba(34, 211, 238, 0.35);
 }
 
-.ghost-btn-pop:hover::after {
-  animation: ghostSheen 720ms ease forwards;
+.ship-btn:hover::after {
+  animation: shipBeamSweep 680ms ease forwards;
 }
 
-.ghost-btn-pop:active {
-  transform: translateY(1px) scale(0.95);
+.ship-btn:active {
+  animation: none;
+  transform: scale(0.94) translateY(1px);
 }
 
-.ghost-ping-dot {
+.ship-tile {
+  position: relative;
+  overflow: hidden;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  background:
+    linear-gradient(180deg, rgba(20, 26, 38, 0.92), rgba(7, 9, 14, 0.98));
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
+}
+
+.ship-tile:hover {
+  transform: translateY(-6px) scale(1.02);
+  border-color: rgba(34, 211, 238, 0.7);
+  box-shadow: 0 22px 46px -18px rgba(34, 211, 238, 0.35), 0 0 24px rgba(239, 68, 68, 0.25);
+}
+
+.ship-tile:active {
+  transform: scale(0.96);
+}
+
+.ship-nav {
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 180ms ease, color 180ms ease;
+}
+
+.ship-nav:hover {
+  transform: translateX(6px) scale(1.02);
+}
+
+.ship-nav:active {
+  transform: translateX(2px) scale(0.97);
+}
+
+.ship-ping {
   position: relative;
 }
 
-.ghost-ping-dot::before {
+.ship-ping::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 9999px;
   background: currentColor;
-  animation: ghostPulseRing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: shipPulse 1.7s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ghost-hud-card,
-  .ghost-btn-pop,
-  .ghost-btn-pop::after,
-  .ghost-ping-dot::before {
-    animation: none !important;
-    transition: none !important;
-  }
-}
-/* GHOST_HUD_MOTION_V2 */
-@keyframes ghostJelly {
-  0%   { transform: scale(1, 1) translateY(0); }
-  25%  { transform: scale(1.09, 0.91) translateY(-2px); }
-  45%  { transform: scale(0.95, 1.06) translateY(-4px); }
-  65%  { transform: scale(1.04, 0.97) translateY(-2px); }
-  85%  { transform: scale(0.99, 1.02) translateY(-1px); }
-  100% { transform: scale(1.03, 1.03) translateY(-2px); }
-}
-
-@keyframes ghostIconKick {
-  0%, 100% { transform: translateX(0) rotate(0deg); }
-  40% { transform: translateX(4px) rotate(-6deg); }
-  70% { transform: translateX(-1px) rotate(3deg); }
-}
-
-.ghost-jelly:hover {
-  animation: ghostJelly 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.ghost-jelly:active {
-  animation: none;
-  transform: scale(0.94, 0.94) translateY(1px);
-  transition: transform 90ms ease-out;
-}
-
-.ghost-nav-pop {
-  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 180ms ease, border-color 180ms ease;
-}
-
-.ghost-nav-pop:hover {
-  transform: translateX(5px) scale(1.02);
-}
-
-.ghost-nav-pop:hover svg {
-  animation: ghostIconKick 460ms ease;
-}
-
-.ghost-nav-pop:active {
-  transform: translateX(2px) scale(0.97);
-}
-
-.ghost-danger-ring {
-  position: relative;
-  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease;
-}
-
-.ghost-danger-ring:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow:
-    0 0 0 1px rgba(248, 113, 113, 0.55),
-    0 0 24px rgba(239, 68, 68, 0.45);
-}
-
-.ghost-danger-ring:active {
-  transform: scale(0.95);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ghost-jelly,
-  .ghost-jelly:hover,
-  .ghost-nav-pop,
-  .ghost-nav-pop:hover,
-  .ghost-nav-pop:hover svg,
-  .ghost-danger-ring,
-  .ghost-danger-ring:hover {
-    animation: none !important;
-    transition: none !important;
-    transform: none !important;
-  }
-}
-/* GHOST_HUD_MOTION_V3 */
-@property --ghost-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes ghostAngleSpin {
-  to { --ghost-angle: 360deg; }
-}
-
-@keyframes ghostScanSweep {
-  0% { transform: translateY(-120%); opacity: 0; }
-  25% { opacity: 0.35; }
-  100% { transform: translateY(260%); opacity: 0; }
-}
-
-@keyframes ghostJellyV3 {
-  0%   { transform: scale(1, 1) translateY(0); }
-  22%  { transform: scale(1.11, 0.89) translateY(-2px); }
-  45%  { transform: scale(0.95, 1.07) translateY(-5px); }
-  68%  { transform: scale(1.04, 0.97) translateY(-2px); }
-  86%  { transform: scale(0.99, 1.02) translateY(-1px); }
-  100% { transform: scale(1.03, 1.03) translateY(-2px); }
-}
-
-.ghost-hud-pro {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(110% 80% at 15% 0%, rgba(239, 68, 68, 0.18), transparent 55%),
-    linear-gradient(165deg, rgba(24, 24, 29, 0.95), rgba(8, 8, 11, 0.98));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 18px 40px -22px rgba(0, 0, 0, 0.95);
-  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 280ms ease;
-}
-
-.ghost-hud-pro::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent, rgba(248, 113, 113, 0.08), transparent);
-  transform: translateY(-120%);
-  pointer-events: none;
-}
-
-.ghost-hud-pro:hover {
-  transform: translateY(-3px);
-  border-color: rgba(248, 113, 113, 0.55);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 22px 48px -18px rgba(220, 38, 38, 0.42);
-}
-
-.ghost-hud-pro:hover::before {
-  animation: ghostScanSweep 1.15s ease-out;
-}
-
-.ghost-conic-btn {
-  position: relative;
-  z-index: 0;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(135deg, rgba(220, 38, 38, 0.95), rgba(127, 29, 29, 0.95)) padding-box,
-    conic-gradient(from var(--ghost-angle), rgba(255, 255, 255, 0.1), rgba(251, 191, 36, 0.9), rgba(248, 113, 113, 1), rgba(255, 255, 255, 0.1)) border-box;
-  animation: ghostAngleSpin 3.6s linear infinite;
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 240ms ease, filter 200ms ease;
-}
-
-.ghost-conic-btn:hover {
-  animation: ghostAngleSpin 1.3s linear infinite, ghostJellyV3 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  box-shadow: 0 0 28px rgba(239, 68, 68, 0.55), 0 0 12px rgba(251, 191, 36, 0.25);
-}
-
-.ghost-conic-btn:active {
-  animation: none;
-  transform: scale(0.93) translateY(1px);
-}
-
-.ghost-job-card {
-  position: relative;
-  overflow: hidden;
-  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
-}
-
-.ghost-job-card::after {
-  content: "";
-  position: absolute;
-  top: -50%;
-  left: -60%;
-  width: 45%;
-  height: 200%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
-  transform: rotate(22deg);
-  transition: left 560ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-
-.ghost-job-card:hover {
-  transform: translateY(-5px) scale(1.02);
-  box-shadow: 0 18px 36px -14px rgba(239, 68, 68, 0.45);
-}
-
-.ghost-job-card:hover::after {
-  left: 135%;
-}
-
-.ghost-job-card:active {
-  transform: translateY(0) scale(0.96);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ghost-hud-pro,
-  .ghost-hud-pro::before,
-  .ghost-conic-btn,
-  .ghost-job-card,
-  .ghost-job-card::after {
-    animation: none !important;
-    transition: none !important;
-    transform: none !important;
-  }
+.ship-toast {
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  backdrop-filter: blur(12px);
 }

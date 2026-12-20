@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -904,7 +904,7 @@ export default function GangDashboard() {
   };
 
   return (
-    <div className="relative min-h-screen w-full overflow-x-clip bg-zinc-950 font-sans text-zinc-100">
+    <div className="relative min-h-screen w-full overflow-x-clip ship-bridge-bg font-sans text-zinc-100">
       <div
         className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/90 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-red-950/80 backdrop-blur-3xl transition-transform duration-1000 ease-in-out ${
           hasStarted ? "pointer-events-none -translate-y-full" : "translate-y-0"
@@ -940,7 +940,7 @@ export default function GangDashboard() {
           hasStarted ? "scale-100 opacity-100 blur-0" : "scale-105 opacity-30 blur-2xl"
         }`}
       >
-        <aside className="flex w-72 shrink-0 flex-col border-r border-zinc-800 bg-zinc-900/80 backdrop-blur-md">
+        <aside className="flex w-72 shrink-0 flex-col border-r border-cyan-500/20 bg-slate-950/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 border-b border-zinc-800 p-6">
             <div className="rounded-lg bg-red-500/20 p-2 text-red-500">
               <Shield className="h-6 w-6" />
@@ -962,7 +962,7 @@ export default function GangDashboard() {
                 <button
                   key={id}
                   onClick={() => setActiveTab(id)}
-                  className={`flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-sm font-medium transition-all ${
+                  className={`ship-nav flex w-full items-center gap-3 border px-4 py-3 text-sm font-semibold ${
                     isActive
                       ? "border-red-500/30 bg-red-600/20 text-red-400 shadow-inner"
                       : "border-transparent text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
@@ -1056,7 +1056,7 @@ export default function GangDashboard() {
 
             {statusMessage && activeTab !== "account" && (
               <div
-                className={`mb-6 rounded-lg border px-4 py-3 text-sm ${
+                className={`mb-6 ship-toast border px-4 py-3 font-mono text-xs ${
                   statusMessage.type === "success"
                     ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                     : "border-red-500/40 bg-red-500/10 text-red-300"
@@ -1224,7 +1224,7 @@ export default function GangDashboard() {
               <div className="max-w-3xl space-y-6">
                 {statusMessage && (
                   <div
-                    className={`rounded-lg border px-4 py-3 text-sm ${
+                    className={`ship-toast border px-4 py-3 font-mono text-xs ${
                       statusMessage.type === "success"
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
                         : "border-red-500/40 bg-red-500/10 text-red-300"
@@ -1717,7 +1717,7 @@ function StatCard({
   value: string;
 }) {
   return (
-    <div className="flex items-center gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-5">
+    <div className="flex items-center gap-4 ship-panel p-5">
       <div className={`rounded-lg p-3 ${iconClass}`}>{icon}</div>
       <div>
         <p className="text-sm text-zinc-400">{label}</p>
@@ -1760,7 +1760,7 @@ function MemberSection({
   onResetPin: (member: Member) => void;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/60">
+    <section className="ship-panel">
       <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-6 py-4">
         <h3 className="text-lg font-semibold text-white">{title}</h3>
         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${badgeColor}`}>
