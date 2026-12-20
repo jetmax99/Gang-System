@@ -40,6 +40,7 @@ import {
   type RaidLogRecord,
   type ResourceImportLog,
   type ResourceItem,
+  type ResourceWithdrawalRequest,
   type UserSession,
   clearLocalData,
   downloadBackupJson,
@@ -135,6 +136,7 @@ export default function GangDashboard() {
   const [leaveLogs, setLeaveLogs] = useState<LeaveRecord[]>([]);
   const [resources, setResources] = useState<ResourceItem[]>([]);
   const [resourceLogs, setResourceLogs] = useState<ResourceImportLog[]>([]);
+  const [resourceRequests, setResourceRequests] = useState<ResourceWithdrawalRequest[]>([]);
   const [session, setSession] = useState<UserSession>({
     role: "User",
     displayName: "Guest",
@@ -190,7 +192,8 @@ export default function GangDashboard() {
           raidLogs,
           leaveLogs,
           resources,
-          resourceLogs
+          resourceLogs,
+          resourceRequests
         );
         lastSyncHashRef.current = snapshot;
       } catch {
@@ -199,7 +202,7 @@ export default function GangDashboard() {
     }, 800);
 
     return () => window.clearTimeout(timer);
-  }, [isHydrated, supabaseConfig, account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs]);
+  }, [isHydrated, supabaseConfig, account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs, resourceRequests]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -231,6 +234,7 @@ export default function GangDashboard() {
         if (Array.isArray(payload.leaveLogs)) setLeaveLogs(payload.leaveLogs);
         if (Array.isArray(payload.resources)) setResources(payload.resources);
         if (Array.isArray(payload.resourceLogs)) setResourceLogs(payload.resourceLogs);
+        if (Array.isArray(payload.resourceRequests)) setResourceRequests(payload.resourceRequests as ResourceWithdrawalRequest[]);
       } catch {
         // เงียบไว้ไม่ให้กวน UI
       }
@@ -438,7 +442,8 @@ export default function GangDashboard() {
           raidLogs,
           leaveLogs,
           resources,
-          resourceLogs
+          resourceLogs,
+          resourceRequests
         );
       } catch (err) {
         console.error("[handleRegisterMember] gang_backups sync failed:", err);
@@ -635,6 +640,7 @@ export default function GangDashboard() {
     setLeaveLogs([]);
     setResources([]);
     setResourceLogs([]);
+    setResourceRequests([]);
     setAccount(DEFAULT_ACCOUNT);
     setSession({ role: "User", displayName: "Guest", authenticated: false });
     setStatusMessage({
@@ -663,9 +669,10 @@ export default function GangDashboard() {
         checkIns,
         raidLogs,
         leaveLogs,
-        resources,
-        resourceLogs
-      );
+          resources,
+          resourceLogs,
+          resourceRequests
+        );
       setStatusMessage({
         type: "success",
         text: `อัปโหลดข้อมูลขึ้น Supabase สำเร็จ (Room: ${supabaseConfig.roomId || "default-gang"})`,
@@ -990,6 +997,8 @@ export default function GangDashboard() {
                 setResources={setResources}
                 resourceLogs={resourceLogs}
                 setResourceLogs={setResourceLogs}
+                resourceRequests={resourceRequests}
+                setResourceRequests={setResourceRequests}
                 session={session}
                 onNotify={setStatusMessage}
               />

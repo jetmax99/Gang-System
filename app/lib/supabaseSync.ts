@@ -7,6 +7,7 @@ import type {
   RaidLogRecord,
   ResourceImportLog,
   ResourceItem,
+  ResourceWithdrawalRequest,
 } from "./storage";
 
 export type SupabaseConfig = {
@@ -106,7 +107,8 @@ export async function pushToSupabase(
   raidLogs: RaidLogRecord[] = [],
   leaveLogs: LeaveRecord[] = [],
   resources: ResourceItem[] = [],
-  resourceLogs: ResourceImportLog[] = []
+  resourceLogs: ResourceImportLog[] = [],
+  resourceRequests: ResourceWithdrawalRequest[] = []
 ) {
   const baseUrl = config.url.replace(/\/+$/, "");
   const endpoint = `${baseUrl}/rest/v1/gang_backups?on_conflict=room_id`;
@@ -127,6 +129,7 @@ export async function pushToSupabase(
         leaveLogs,
         resources,
         resourceLogs,
+        resourceRequests
       } satisfies GangBackupPayload,
       updated_at: new Date().toISOString(),
     },
@@ -178,5 +181,6 @@ export async function pullFromSupabase(
     leaveLogs: Array.isArray(raw.leaveLogs) ? raw.leaveLogs : [],
     resources: Array.isArray(raw.resources) ? raw.resources : [],
     resourceLogs: Array.isArray(raw.resourceLogs) ? raw.resourceLogs : [],
+    resourceRequests: Array.isArray(raw.resourceRequests) ? (raw.resourceRequests as ResourceWithdrawalRequest[]) : [],
   };
 }

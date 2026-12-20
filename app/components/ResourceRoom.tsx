@@ -15,6 +15,7 @@ import {
 import {
   type ResourceImportLog,
   type ResourceItem,
+  type ResourceWithdrawalRequest,
   type UserSession,
   compressImageFile,
 } from "../lib/storage";
@@ -89,14 +90,16 @@ export function ResourceRoom({
   setResources,
   resourceLogs,
   setResourceLogs,
-  session,
+  session,  resourceRequests = [],
+  setResourceRequests,
   onNotify,
 }: {
   resources: ResourceItem[];
   setResources: React.Dispatch<React.SetStateAction<ResourceItem[]>>;
   resourceLogs: ResourceImportLog[];
   setResourceLogs: React.Dispatch<React.SetStateAction<ResourceImportLog[]>>;
-  session?: UserSession;
+  session?: UserSession;  resourceRequests?: ResourceWithdrawalRequest[];
+  setResourceRequests?: React.Dispatch<React.SetStateAction<ResourceWithdrawalRequest[]>>;
   onNotify: (msg: { type: "success" | "error"; text: string }) => void;
 }) {
   const isAdmin = Boolean(session?.authenticated) && session?.role === "Admin";

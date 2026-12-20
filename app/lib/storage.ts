@@ -85,6 +85,20 @@ export type ResourceImportLog = {
   createdAt: string;
 };
 
+export type ResourceWithdrawalRequest = {
+  id: string;
+  resourceId: string;
+  resourceName: string;
+  category: ResourceItem["category"];
+  quantity: number;
+  note?: string;
+  requestedBy: string;
+  requestedAt: string;
+  status: "pending" | "approved" | "rejected";
+  reviewedBy?: string;
+  reviewedAt?: string;
+};
+
 export type GangBackupPayload = {
   version: 2;
   exportedAt: string;
@@ -95,6 +109,7 @@ export type GangBackupPayload = {
   leaveLogs: LeaveRecord[];
   resources: ResourceItem[];
   resourceLogs: ResourceImportLog[];
+  resourceRequests?: ResourceWithdrawalRequest[];
 };
 
 const ADMIN_ALLOWLIST = ["semi gardos", "hunter ghost"];
