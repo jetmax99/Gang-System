@@ -143,11 +143,14 @@ export function GhostMemberDossierModal({
 
   if (!member) return null;
 
-  const avatarSrc =
-    (typeof discordAvatarUrl === "string" && discordAvatarUrl.trim()) ||
+  const memberOwnAvatar =
     (typeof member.discordAvatarUrl === "string" && member.discordAvatarUrl.trim()) ||
     (typeof member.discordAvatar === "string" && member.discordAvatar.trim()) ||
     (typeof member.avatarUrl === "string" && member.avatarUrl.trim()) ||
+    "";
+  const avatarSrc =
+    memberOwnAvatar ||
+    (typeof discordAvatarUrl === "string" && discordAvatarUrl.trim()) ||
     "";
 
   const displayScore = typeof score === "number" && Number.isFinite(score) ? score : Number(member.points ?? 0);

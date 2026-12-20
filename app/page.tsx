@@ -1432,7 +1432,7 @@ return () => {
           onClose={() => setIsLoginModalOpen(false)}
         />
       )}
-      <GhostMemberDossierModal discordAvatarUrl={dossierAvatarUrl}
+      <GhostMemberDossierModal discordAvatarUrl={ghostDossierTarget && String(ghostDossierTarget.name || "").trim().toLowerCase() === String(discordProfile?.globalName || discordProfile?.username || "").trim().toLowerCase() ? dossierAvatarUrl : ""}
         member={ghostDossierTarget}
         score={ghostDossierScore}
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
@@ -2157,6 +2157,23 @@ function LoginModal({
   onClose: () => void;
 }) {
 
+  const provisionMemberAvatarSlot = async (memberName: string, memberId?: string | number) => {
+    const cleanName = memberName.trim();
+    if (!cleanName && !memberId) return;
+    try {
+      await fetch("/api/members/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "provision",
+          memberName: cleanName,
+          memberId: memberId ?? null,
+        }),
+      });
+    } catch {
+      // ไม่ให้ขัดจังหวะการสมัคร
+    }
+  };
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
