@@ -568,11 +568,8 @@ return () => {
   const [selectedDossierName, setSelectedDossierName] = useState<string | null>(null);
   const openDossierWithAvatar = (memberName: string) => {
     const normalizedTarget = memberName.trim().toLowerCase();
-    const currentUserName = String(
-      (typeof currentUser === "string" ? currentUser : (currentUser as { name?: string } | null)?.name) ?? ""
-    )
-      .trim()
-      .toLowerCase();
+    const rawUser = currentMember as unknown;
+    const currentUserName = String(typeof rawUser === "string" ? rawUser : ((rawUser as { name?: string; userName?: string } | null)?.name ?? (rawUser as { name?: string; userName?: string } | null)?.userName ?? "")).trim().toLowerCase();
     const discordName = String(discordProfile?.globalName || discordProfile?.username || "")
       .trim()
       .toLowerCase();
