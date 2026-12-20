@@ -220,6 +220,7 @@ export default function GangDashboard() {
   const lastSyncHashRef = useRef<string>("");
   const isApplyingRemoteRef = useRef<boolean>(false);
   const deletedRaidIdsRef = useRef<Set<string>>(new Set());
+  const deletedRequestIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -294,7 +295,7 @@ export default function GangDashboard() {
         if (Array.isArray(payload.leaveLogs)) setLeaveLogs(payload.leaveLogs);
         if (Array.isArray(payload.resources)) setResources(payload.resources);
         if (Array.isArray(payload.resourceLogs)) setResourceLogs(payload.resourceLogs);
-        if (Array.isArray(payload.resourceRequests)) setResourceRequests(payload.resourceRequests as ResourceWithdrawalRequest[]);
+        if (Array.isArray(payload.resourceRequests)) setResourceRequests((payload.resourceRequests as ResourceWithdrawalRequest[]).filter((r) => !deletedRequestIdsRef.current.has(String(r.id))));
       } catch {
         // เงียบไว้ไม่ให้กวน UI
       }

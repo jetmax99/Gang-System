@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState , useRef} from "react";
 import { createWorker } from "tesseract.js";
 import {
   Camera,
@@ -103,6 +103,7 @@ export function ResourceRoom({
   onNotify: (msg: { type: "success" | "error"; text: string }) => void;
 }) {
   const isAdmin = Boolean(session?.authenticated) && session?.role === "Admin";
+  const deletedRequestIdsRef = useRef<Set<string>>(new Set());
   const [reqResourceId, setReqResourceId] = useState("");
   const [reqQuantity, setReqQuantity] = useState("1");
   const [reqNote, setReqNote] = useState("");
@@ -205,21 +206,63 @@ export function ResourceRoom({
     onNotify({ type: "success", text: `ปฏิเสธคำขอเบิก ${req.resourceName} x${req.quantity} แล้ว` });
   };
 
+  const persistRequestsNow = async (nextRequests: ResourceWithdrawalRequest[]) => {
+    try {
+      const rawLocal = window.localStorage.getItem("gang_dashboard_state_v1");
+      if (rawLocal) {
+        const parsed = JSON.parse(rawLocal) as Record<string, unknown>;
+        parsed.resourceRequests = nextRequests;
+        window.localStorage.setItem("gang_dashboard_state_v1", JSON.stringify(parsed));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const cfg = (session as unknown as { supabaseConfig?: { enabled?: boolean; url?: string; anonKey?: string; roomId?: string } })?.supabaseConfig;
+    if (cfg?.enabled && cfg.url && cfg.anonKey) {
+      try {
+        const { pullFromSupabase, pushToSupabase } = await import("@/app/lib/supabaseSync");
+        const current = await pullFromSupabase(cfg as never);
+        await pushToSupabase(
+          cfg as never,
+          current?.account ?? ({} as never),
+          current?.members ?? [],
+          current?.checkIns ?? [],
+          current?.raidLogs ?? [],
+          current?.leaveLogs ?? [],
+          current?.resources ?? resources,
+          current?.resourceLogs ?? resourceLogs,
+          nextRequests
+        );
+      } catch {
+        // ignore background sync error; polling will retry
+      }
+    }
+  };
+
   const handleDeleteWithdrawal = (req: ResourceWithdrawalRequest) => {
     if (!isAdmin || !setResourceRequests) return;
-    setResourceRequests((prev) => prev.filter((item) => item.id !== req.id));
+    deletedRequestIdsRef.current.add(String(req.id));
+    let nextRequests: ResourceWithdrawalRequest[] = [];
+    setResourceRequests((prev) => {
+      nextRequests = prev.filter((item) => item.id !== req.id);
+      return nextRequests;
+    });
+    void persistRequestsNow(nextRequests);
     onNotify({ type: "success", text: `ลบประวัติคำขอเบิก ${req.resourceName} x${req.quantity} แล้ว` });
   };
 
   const handleClearFinishedWithdrawals = () => {
     if (!isAdmin || !setResourceRequests) return;
-    const finishedCount = resourceRequests.filter((item) => item.status !== "pending").length;
-    if (finishedCount === 0) {
+    const finished = resourceRequests.filter((item) => item.status !== "pending");
+    if (finished.length === 0) {
       onNotify({ type: "error", text: "ไม่มีประวัติที่อนุมัติหรือปฏิเสธแล้วให้ล้าง" });
       return;
     }
-    setResourceRequests((prev) => prev.filter((item) => item.status === "pending"));
-    onNotify({ type: "success", text: `ล้างประวัติคำขอเบิกที่จบแล้ว ${finishedCount} รายการ` });
+    finished.forEach((item) => deletedRequestIdsRef.current.add(String(item.id)));
+    const nextRequests = resourceRequests.filter((item) => item.status === "pending");
+    setResourceRequests(nextRequests);
+    void persistRequestsNow(nextRequests);
+    onNotify({ type: "success", text: `ล้างประวัติคำขอเบิกที่จบแล้ว ${finished.length} รายการ` });
   };
 
   const [preview, setPreview] = useState<{ dataUrl: string; name: string } | null>(null);
