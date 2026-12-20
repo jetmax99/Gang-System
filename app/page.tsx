@@ -314,7 +314,7 @@ export default function GangDashboard() {
   const isAuthenticated = Boolean(session.authenticated);
   const isAdmin = isAuthenticated && session.role === "Admin";
   const canUploadEvidence = isAuthenticated;
-  const canRegisterMember = isAdmin || members.length === 0;
+  const canRegisterMember = true;
 
   useEffect(() => {
     const localData = loadLocalData(DEFAULT_ACCOUNT);
@@ -376,15 +376,8 @@ export default function GangDashboard() {
   const currentMenuLabel = MENU_ITEMS.find((m) => m.id === activeTab)?.label;
 
   const handleOpenRegister = () => {
-    if (canRegisterMember) {
-      setIsAddModalOpen(true);
-    } else {
-      setIsLoginModalOpen(true);
-      setStatusMessage({
-        type: "error",
-        text: "ต้องล็อกอินด้วยบัญชี Admin ก่อนจึงจะเพิ่มสมาชิกใหม่ได้",
-      });
-    }
+    setIsLoginModalOpen(false);
+    setIsAddModalOpen(true);
   };
 
   const handleJumpSection = (sectionId: string, tabId?: string) => {
@@ -864,7 +857,7 @@ export default function GangDashboard() {
                     type="button"
                     onClick={() => {
                       setIsLoginModalOpen(false);
-                      setIsRegisterModalOpen(true);
+                      setIsAddModalOpen(true);
                     }}
                     className="ml-1 inline-flex items-center gap-1 rounded bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-500"
                   >
@@ -1101,7 +1094,7 @@ export default function GangDashboard() {
         </main>
       </div>
 
-      {isAddModalOpen && canRegisterMember && (
+      {isAddModalOpen && (
         <AddMemberModal
           members={members}
           formData={formData}
