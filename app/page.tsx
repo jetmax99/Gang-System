@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -73,6 +73,13 @@ import {
 } from "./lib/archiveSync";
 import { LeaveRoom } from "./components/LeaveRoom";
 import { ResourceRoom } from "./components/ResourceRoom";
+import {
+  GhostCheckInBar,
+  GhostJobQuickBar,
+  GhostPodiumCard,
+  type GhostJobType,
+  type GhostTimelineItem,
+} from "./components/GhostgangUiPack";
 
 type MemberForm = {
   name: string;
@@ -439,6 +446,65 @@ export default function GangDashboard() {
   const subMembers = members.filter((m) => m.role === "ตัวสำรอง");
   const onlineCount = members.filter((m) => m.status === "Online").length;
   const currentMenuLabel = MENU_ITEMS.find((m) => m.id === activeTab)?.label;
+
+  const currentMember = members.find((m) => m.id === session.memberId);
+  const isCurrentCheckedIn = currentMember?.status === "Online";
+
+  const ghostTimeline: GhostTimelineItem[] = checkIns.slice(0, 5).map((item, idx) => {
+    const rec = item as unknown as Record<string, unknown>;
+    const rawAction = String(rec.action ?? rec.type ?? rec.status ?? "IN").toUpperCase();
+    const action: "IN" | "OUT" = rawAction.includes("OUT") ? "OUT" : "IN";
+    const actor = String(rec.memberName ?? rec.name ?? rec.actor ?? "Member");
+    const time = String(rec.timestamp ?? rec.time ?? rec.createdAt ?? "");
+    return {
+      id: String(rec.id ?? "${idx}-${actor}"),
+      actor,
+      action,
+      time,
+    };
+  });
+
+  const ghostLeaderboard = [...members]
+    .sort((a, b) => (b.monthlyHours ?? 0) - (a.monthlyHours ?? 0))
+    .slice(0, 3)
+    .map((m) => ({
+      id: String(m.id),
+      name: m.name,
+      score: Number(m.monthlyHours ?? 0),
+      steamLinked: false,
+    }));
+
+  const handleGhostToggleCheckIn = () => {
+    if (!isAuthenticated || !currentMember) {
+      setIsLoginModalOpen(true);
+      return;
+    }
+    const nextStatus: Member["status"] = currentMember.status === "Online" ? "Offline" : "Online";
+    setMembers((prev) =>
+      prev.map((m) => (m.id === currentMember.id ? { ...m, status: nextStatus } : m))
+    );
+    setStatusMessage({
+      type: "success",
+      text:
+        nextStatus === "Online"
+          ? "เช็คเข้าเมืองในชื่อ " + currentMember.name + " แล้ว"
+          : "เช็คออกเมืองในชื่อ " + currentMember.name + " แล้ว",
+    });
+  };
+
+  const handleGhostSelectJob = (job: GhostJobType) => {
+    const labels: Record<GhostJobType, string> = {
+      airdrop: "Airdrop",
+      shop: "งัดร้าน",
+      bank: "งัดธนาคาร",
+      gunshop: "งัดร้านปืน",
+    };
+    setActiveTab("airdrop");
+    setStatusMessage({
+      type: "success",
+      text: "เลือกหมวดบันทึกงาน: " + labels[job] + " (กรอกหลักฐานต่อในห้องด้านล่าง)",
+    });
+  };
 
   const handleOpenRegister = () => {
     setIsLoginModalOpen(false);
@@ -977,7 +1043,16 @@ export default function GangDashboard() {
                   </button>
                 )}
               </div>
-            </header>
+                      </header>
+
+          <div className="mb-6">
+            <GhostCheckInBar
+              checkedIn={isCurrentCheckedIn}
+              steamLinked={false}
+              onToggle={handleGhostToggleCheckIn}
+              timeline={ghostTimeline}
+            />
+          </div>
 
             {statusMessage && activeTab !== "account" && (
               <div
@@ -1092,6 +1167,8 @@ export default function GangDashboard() {
               />
             )}
             {activeTab === "airdrop" && (
+              <div className="space-y-6">
+              <GhostJobQuickBar onSelectJob={handleGhostSelectJob} />
               <RaidEvidenceRoom
                 members={members}
                 raidLogs={raidLogs}
@@ -1101,8 +1178,11 @@ export default function GangDashboard() {
                 canUploadEvidence={canUploadEvidence}
                 onNotify={setStatusMessage}
               />
+            </div>
             )}
             {activeTab === "summary" && (
+              <div className="space-y-6">
+              <GhostPodiumCard items={ghostLeaderboard} />
               <AttendanceSummaryDashboard
                 members={members}
                 checkIns={checkIns}
@@ -1138,6 +1218,7 @@ export default function GangDashboard() {
                   }
                 }}
               />
+            </div>
             )}
             {activeTab === "account" && (
               <div className="max-w-3xl space-y-6">
