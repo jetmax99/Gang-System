@@ -112,21 +112,52 @@ const MENU_ITEMS = [
 ];
 
 function mergeMembersByKey(localList: Member[], remoteList: Member[]): Member[] {
-  const map = new Map<string, Member>();
-  const keyOf = (m: Member) =>
-    String(m.name ?? "").trim().toLowerCase() || String(m.id ?? "").trim().toLowerCase();
+  const byId = new Map<string, Member>();
+  const nameToId = new Map<string, string>();
 
-  for (const item of remoteList) {
-    const k = keyOf(item);
-    if (k) map.set(k, item);
-  }
-  for (const item of localList) {
-    const k = keyOf(item);
-    if (!k) continue;
-    const prev = map.get(k);
-    map.set(k, prev ? { ...prev, ...item } : item);
-  }
-  return Array.from(map.values());
+  const normName = (m: Member) => String(m.name ?? "").trim().toLowerCase();
+  const normId = (m: Member, idx: number) =>
+    String(m.id ?? "").trim() || normName(m) || `member-${idx}`;
+
+  const upsert = (item: Member, idx: number, preferIncoming: boolean) => {
+    const cleanName = String(item.name ?? "").trim();
+    const nameKey = cleanName.toLowerCase();
+    const rawId = String(item.id ?? "").trim();
+    const matchedId = rawId || (nameKey ? nameToId.get(nameKey) : undefined) || normId(item, idx);
+
+    const existing = byId.get(matchedId);
+    if (!existing) {
+      const seeded: Member = { ...item, id: matchedId, name: cleanName || rawId || "สมาชิก" };
+      byId.set(matchedId, seeded);
+      if (nameKey) nameToId.set(nameKey, matchedId);
+      return;
+    }
+
+    const base = preferIncoming ? existing : item;
+    const top = preferIncoming ? item : existing;
+    const mergedName =
+      String(top.name ?? "").trim() ||
+      String(base.name ?? "").trim() ||
+      existing.name;
+
+    const merged: Member = {
+      ...base,
+      ...top,
+      id: existing.id || matchedId,
+      name: mergedName,
+      pinHash: top.pinHash ?? base.pinHash,
+      accountRole: top.accountRole ?? base.accountRole,
+    };
+
+    byId.set(existing.id, merged);
+    const finalNameKey = String(merged.name ?? "").trim().toLowerCase();
+    if (finalNameKey) nameToId.set(finalNameKey, existing.id);
+  };
+
+  remoteList.forEach((item, idx) => upsert(item, idx, false));
+  localList.forEach((item, idx) => upsert(item, idx, true));
+
+  return Array.from(byId.values()).filter((m) => String(m.name ?? "").trim().length > 0);
 }
 export default function GangDashboard() {
   const [monthlyArchives, setMonthlyArchives] = useState<MonthlyArchiveRecord[]>(() => {
