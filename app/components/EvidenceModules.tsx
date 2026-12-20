@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createWorker, PSM } from "tesseract.js";
 import { cropAndZoomForOcr, cropBottomRightDataUrl, type OcrCropPreset } from "@/app/lib/ocrCrop";
+import { pullFromSupabase, pushToSupabase } from "@/app/lib/supabaseSync";
 import {
   Camera,
   CheckCircle2,
@@ -688,6 +689,7 @@ export function CheckInRoom({
   setCheckIns,
   session,
   canUploadEvidence = false,
+  supabaseConfig,
   onNotify,
 }: {
   members: Member[];
@@ -1043,6 +1045,7 @@ export function RaidEvidenceRoom({
   setRaidLogs,
   session,
   canUploadEvidence = false,
+  supabaseConfig,
   onNotify,
 }: {
   members: Member[];
@@ -1203,9 +1206,43 @@ export function RaidEvidenceRoom({
     onNotify({ type: "success", text: `บันทึกหลักฐาน ${type} และนับคะแนนเรียบร้อยแล้ว` });
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (!isAdmin) return;
-    setRaidLogs((prev) => prev.filter((item) => item.id !== id));
+    let nextLogs: RaidLogRecord[] = [];
+    setRaidLogs((prev) => {
+      nextLogs = prev.filter((item) => item.id !== id);
+      return nextLogs;
+    });
+    try {
+      const rawLocal = window.localStorage.getItem("gang_dashboard_state_v1");
+      if (rawLocal) {
+        const parsed = JSON.parse(rawLocal) as Record<string, unknown>;
+        parsed.raidLogs = nextLogs;
+        window.localStorage.setItem("gang_dashboard_state_v1", JSON.stringify(parsed));
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (supabaseConfig?.enabled && supabaseConfig.url && supabaseConfig.anonKey) {
+      try {
+        const current = await pullFromSupabase(supabaseConfig);
+        await pushToSupabase(
+          supabaseConfig,
+          current?.account ?? ({} as never),
+          current?.members ?? members,
+          current?.checkIns ?? [],
+          nextLogs,
+          current?.leaveLogs ?? [],
+          current?.resources ?? [],
+          current?.resourceLogs ?? [],
+          current?.resourceRequests ?? []
+        );
+      } catch {
+        onNotify({ type: "error", text: "ลบในจอแล้ว แต่ซิงก์ขึ้น Supabase ไม่สำเร็จ" });
+        return;
+      }
+    }
+    onNotify({ type: "success", text: "ลบรายการงัดร้านเรียบร้อยแล้ว" });
   };
 
   const countsByType = useMemo(() => {
