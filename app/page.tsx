@@ -508,22 +508,6 @@ export default function GangDashboard() {
         }
       })
       .catch(() => {});
-    useEffect(() => {
-    const syncHeaderAvatar = () => {
-      const img = discordHeaderRef.current?.querySelector("img") as HTMLImageElement | null;
-      const src = img?.currentSrc || img?.getAttribute("src") || "";
-      if (src) {
-        setHeaderDiscordAvatar((prev: string) => (prev === src ? prev : src));
-      } else if (discordProfile?.avatarUrl) {
-        setHeaderDiscordAvatar((prev: string) =>
-          prev === discordProfile.avatarUrl ? prev : discordProfile.avatarUrl || ""
-        );
-      }
-    };
-    syncHeaderAvatar();
-    const timer = window.setTimeout(syncHeaderAvatar, 400);
-    return () => window.clearTimeout(timer);
-  }, [discordProfile, ghostDossierTarget]);
   return () => {
       active = false;
     };
@@ -1428,7 +1412,7 @@ export default function GangDashboard() {
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
         raidLogs={raidLogs}
         checkIns={checkIns}
-        discordAvatarUrl={headerDiscordAvatar || discordProfile?.avatarUrl || ""}
+        discordAvatarUrl={discordProfile?.avatarUrl || ""}
         onClose={() => setSelectedDossierName(null)}
       />
 
