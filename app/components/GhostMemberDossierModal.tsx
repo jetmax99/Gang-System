@@ -71,6 +71,7 @@ export function GhostMemberDossierModal({
   rank,
   raidLogs,
   checkIns,
+  discordProfile,
   onClose,
 }: {
   member: DossierMember | null;
@@ -79,6 +80,7 @@ export function GhostMemberDossierModal({
   raidLogs: unknown[];
   checkIns: unknown[];
   onClose: () => void;
+  discordProfile?: DossierDiscordProfile | null;
 }) {
   const history = useMemo<DossierHistoryItem[]>(() => {
     if (!member) return [];
