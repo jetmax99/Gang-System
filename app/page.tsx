@@ -604,6 +604,7 @@ export default function GangDashboard() {
       setLeaveLogs(payload.leaveLogs);
       setResources(payload.resources);
       setResourceLogs(payload.resourceLogs);
+      setResourceRequests(Array.isArray(payload.resourceRequests) ? payload.resourceRequests : []);
       setAccount(nextAccount);
       saveLocalData(
         payload.members,
@@ -725,6 +726,7 @@ export default function GangDashboard() {
       setLeaveLogs(payload.leaveLogs);
       setResources(payload.resources);
       setResourceLogs(payload.resourceLogs);
+      setResourceRequests(Array.isArray(payload.resourceRequests) ? payload.resourceRequests : []);
       setAccount(nextAccount);
       saveLocalData(
         payload.members,
