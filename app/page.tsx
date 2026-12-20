@@ -179,6 +179,7 @@ export default function GangDashboard() {
   // gang-auto-sync-effect: push changes & pull remote updates across browsers
   const lastSyncHashRef = useRef<string>("");
   const isApplyingRemoteRef = useRef<boolean>(false);
+  const deletedRaidIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -249,7 +250,7 @@ export default function GangDashboard() {
         if (payload.account) setAccount(payload.account);
         if (Array.isArray(payload.members)) setMembers((prev) => mergeMembersByKey(prev, payload.members));
         if (Array.isArray(payload.checkIns)) setCheckIns(payload.checkIns);
-        if (Array.isArray(payload.raidLogs)) setRaidLogs(payload.raidLogs);
+        if (Array.isArray(payload.raidLogs)) setRaidLogs(payload.raidLogs.filter((r) => !deletedRaidIdsRef.current.has(String(r.id))));
         if (Array.isArray(payload.leaveLogs)) setLeaveLogs(payload.leaveLogs);
         if (Array.isArray(payload.resources)) setResources(payload.resources);
         if (Array.isArray(payload.resourceLogs)) setResourceLogs(payload.resourceLogs);
@@ -447,7 +448,7 @@ export default function GangDashboard() {
       displayName: cityName,
       authenticated: true,
     };
-    saveLocalData(nextMembers, account, checkIns, raidLogs, leaveLogs, resources, resourceLogs, resourceRequests);
+    saveLocalData(nextMembers, account, checkIns, raidLogs, leaveLogs, resources, resourceLogs);
     saveUserSession(nextSession);
 
     if (supabaseConfig.url.trim() && supabaseConfig.anonKey.trim()) {
