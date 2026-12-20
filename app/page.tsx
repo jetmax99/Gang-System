@@ -5,6 +5,7 @@ import { GhostMemberDossierModal } from "./components/GhostMemberDossierModal";
 import { GhostSplashScreen } from "./components/GhostSplashScreen";
 
 import React, { useEffect, useRef, useState } from "react";
+import { ConnectDiscordButton, type DiscordProfile } from "@/components/ConnectDiscordButton";
 import {
   Users,
   CheckSquare,
@@ -214,6 +215,30 @@ export default function GangDashboard() {
     displayName: "Guest",
     authenticated: false,
   });
+  const [discordProfile, setDiscordProfile] = useState<DiscordProfile | null>(null);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("ghostgang_discord_profile");
+      if (saved) {
+        setDiscordProfile(JSON.parse(saved) as DiscordProfile);
+      }
+      const params = new URLSearchParams(window.location.search);
+      const rawDiscord = params.get("discord_profile") || params.get("discord_user");
+      if (rawDiscord) {
+        const parsed = JSON.parse(decodeURIComponent(rawDiscord)) as DiscordProfile;
+        if (parsed?.id) {
+          setDiscordProfile(parsed);
+          localStorage.setItem("ghostgang_discord_profile", JSON.stringify(parsed));
+        }
+        params.delete("discord_profile");
+        params.delete("discord_user");
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+        window.history.replaceState({}, "", nextUrl);
+      }
+    } catch {
+      // ข้ามถ้าข้อมูล query/storage ไม่ใช่ JSON
+    }
+  }, []);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -1085,7 +1110,15 @@ export default function GangDashboard() {
                   </button>
                 )}
               </div>
-                      </header>
+                                    <ConnectDiscordButton
+                role={session?.role}
+                profile={discordProfile}
+                onDisconnected={() => {
+                  setDiscordProfile(null);
+                  localStorage.removeItem("ghostgang_discord_profile");
+                }}
+              />
+            </header>
 
           <div className="mb-6">
             <GhostCheckInBar
