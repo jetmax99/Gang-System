@@ -112,24 +112,33 @@ const MENU_ITEMS = [
 ];
 
 function mergeMembersByKey(localList: Member[], remoteList: Member[]): Member[] {
-  const byId = new Map<string, Member>();
-  const nameToId = new Map<string, string>();
+  const byKey = new Map<string, Member>();
+  const nameToKey = new Map<string, string>();
+  let fallbackSeq = 1;
 
   const normName = (m: Member) => String(m.name ?? "").trim().toLowerCase();
-  const normId = (m: Member, idx: number) =>
-    String(m.id ?? "").trim() || normName(m) || `member-${idx}`;
+  const toNumericId = (rawId: unknown, fallback: number): number => {
+    const n = Number(rawId);
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
 
   const upsert = (item: Member, idx: number, preferIncoming: boolean) => {
     const cleanName = String(item.name ?? "").trim();
     const nameKey = cleanName.toLowerCase();
-    const rawId = String(item.id ?? "").trim();
-    const matchedId = rawId || (nameKey ? nameToId.get(nameKey) : undefined) || normId(item, idx);
+    const rawIdNum = Number(item.id);
+    const idKey = Number.isFinite(rawIdNum) && rawIdNum > 0 ? `id:${rawIdNum}` : "";
+    const matchedKey = idKey || (nameKey ? nameToKey.get(nameKey) : undefined) || `idx:${idx}`;
 
-    const existing = byId.get(matchedId);
+    const existing = byKey.get(matchedKey);
     if (!existing) {
-      const seeded: Member = { ...item, id: matchedId, name: cleanName || rawId || "สมาชิก" };
-      byId.set(matchedId, seeded);
-      if (nameKey) nameToId.set(nameKey, matchedId);
+      const numericId = toNumericId(item.id, Date.now() + fallbackSeq++);
+      const seeded: Member = {
+        ...item,
+        id: numericId,
+        name: cleanName || String(numericId),
+      };
+      byKey.set(matchedKey, seeded);
+      if (nameKey) nameToKey.set(nameKey, matchedKey);
       return;
     }
 
@@ -143,21 +152,21 @@ function mergeMembersByKey(localList: Member[], remoteList: Member[]): Member[] 
     const merged: Member = {
       ...base,
       ...top,
-      id: existing.id || matchedId,
+      id: existing.id,
       name: mergedName,
       pinHash: top.pinHash ?? base.pinHash,
       accountRole: top.accountRole ?? base.accountRole,
     };
 
-    byId.set(existing.id, merged);
+    byKey.set(matchedKey, merged);
     const finalNameKey = String(merged.name ?? "").trim().toLowerCase();
-    if (finalNameKey) nameToId.set(finalNameKey, existing.id);
+    if (finalNameKey) nameToKey.set(finalNameKey, matchedKey);
   };
 
   remoteList.forEach((item, idx) => upsert(item, idx, false));
   localList.forEach((item, idx) => upsert(item, idx, true));
 
-  return Array.from(byId.values()).filter((m) => String(m.name ?? "").trim().length > 0);
+  return Array.from(byKey.values()).filter((m) => String(m.name ?? "").trim().length > 0);
 }
 export default function GangDashboard() {
   const [monthlyArchives, setMonthlyArchives] = useState<MonthlyArchiveRecord[]>(() => {
