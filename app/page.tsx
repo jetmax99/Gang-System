@@ -462,8 +462,7 @@ export default function GangDashboard() {
           raidLogs,
           leaveLogs,
           resources,
-          resourceLogs,
-          resourceRequests
+          resourceLogs
         );
       } catch (err) {
         console.error("[handleRegisterMember] gang_backups sync failed:", err);
@@ -691,8 +690,7 @@ export default function GangDashboard() {
         raidLogs,
         leaveLogs,
           resources,
-          resourceLogs,
-          resourceRequests
+          resourceLogs
         );
       setStatusMessage({
         type: "success",
