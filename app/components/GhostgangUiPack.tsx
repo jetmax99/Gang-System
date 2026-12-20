@@ -214,7 +214,7 @@ export function GhostJobQuickBar({
 }
 
 
-export function GhostPodiumCard({ items }: { items: GhostLeaderItem[] }) {
+export function GhostPodiumCard({ items, onSelectLeader }: { items: GhostLeaderItem[]; onSelectLeader?: (item: GhostLeaderItem) => void }) {
   const top3 = items.slice(0, 3);
   const maxScore = Math.max(1, ...top3.map((p) => Number(p.score || 0)));
 
@@ -263,7 +263,7 @@ export function GhostPodiumCard({ items }: { items: GhostLeaderItem[] }) {
           const m = meta[rank];
           const pct = Math.max(6, Math.round((Number(item.score || 0) / maxScore) * 100));
           return (
-            <div key={item.id} className={`aegis-tile p-4 ${m.box}`}>
+            <button type="button" key={item.id} onClick={() => onSelectLeader?.(item)} className={`aegis-tile w-full text-left p-4 ${m.box}`}>
               <div className="flex items-center justify-between font-mono text-[10px] text-zinc-400">
                 <span className="tracking-[0.2em]">{m.badge}</span>
                 {item.steamLinked && <span className="text-zinc-300">STEAM</span>}
@@ -278,7 +278,7 @@ export function GhostPodiumCard({ items }: { items: GhostLeaderItem[] }) {
               <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-white/[0.08]">
                 <div className={`h-full ${m.bar}`} style={{ width: `${pct}%` }} />
               </div>
-            </div>
+            </button>
           );
         })}
       </div>

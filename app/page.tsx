@@ -1,5 +1,8 @@
 "use client";
 
+import { GhostMemberDossierModal } from "./components/GhostMemberDossierModal";
+"use client";
+
 import { GhostSplashScreen } from "./components/GhostSplashScreen";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -270,7 +273,6 @@ export default function GangDashboard() {
       }
     }, 800);
 
-    return () => window.clearTimeout(timer);
   }, [isHydrated, supabaseConfig, account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs, resourceRequests]);
 
   useEffect(() => {
@@ -495,6 +497,7 @@ export default function GangDashboard() {
   };
 
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [selectedDossierName, setSelectedDossierName] = useState<string | null>(null);
   const [activeGhostJob, setActiveGhostJob] = useState<GhostJobType>("airdrop");
   const ghostRaidContainerRef = useRef<HTMLDivElement | null>(null);
   const ghostJobCounts: Record<GhostJobType, number> = {
@@ -944,6 +947,18 @@ export default function GangDashboard() {
     }
   };
 
+  const ghostDossierTarget = selectedDossierName
+    ? members.find((m) => normalizeCityName(m.name) === normalizeCityName(selectedDossierName)) ?? {
+        id: selectedDossierName,
+        name: selectedDossierName,
+      }
+    : null;
+  const ghostDossierRank = selectedDossierName
+    ? ghostLeaderboard.findIndex((x) => normalizeCityName(x.name) === normalizeCityName(selectedDossierName)) + 1
+    : 0;
+  const ghostDossierScore = selectedDossierName
+    ? Number(ghostLeaderboard.find((x) => normalizeCityName(x.name) === normalizeCityName(selectedDossierName))?.score ?? 0)
+    : 0;
   return (
     <div className="relative min-h-screen w-full overflow-x-clip aegis-canvas font-sans text-zinc-100">
       <GhostSplashScreen
@@ -980,6 +995,7 @@ export default function GangDashboard() {
               return (
                 <button
                   key={id}
+                  type="button"
                   onClick={() => { setActiveTab(id); setIsMobileNavOpen(false); }}
                   className={`aegis-nav flex w-full items-center gap-3 border px-4 py-3 text-sm font-semibold ${
                     isActive
@@ -988,7 +1004,7 @@ export default function GangDashboard() {
                   }`}
                 >
                   <Icon className="h-5 w-5 shrink-0" />
-                  <span className="text-left">{label}</span>
+                  <span>{label}</span>
                 </button>
               );
             })}
@@ -1201,7 +1217,7 @@ export default function GangDashboard() {
             )}
             {activeTab === "summary" && (
               <div className="space-y-6">
-              <GhostPodiumCard items={ghostLeaderboard} />
+              <GhostPodiumCard items={ghostLeaderboard} onSelectLeader={(item) => setSelectedDossierName(item.name)} />
               <AttendanceSummaryDashboard
                 members={members}
                 checkIns={checkIns}
@@ -1311,6 +1327,14 @@ export default function GangDashboard() {
           onClose={() => setIsLoginModalOpen(false)}
         />
       )}
+      <GhostMemberDossierModal
+        member={ghostDossierTarget}
+        score={ghostDossierScore}
+        rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
+        raidLogs={raidLogs}
+        checkIns={checkIns}
+        onClose={() => setSelectedDossierName(null)}
+      />
 
       {isAdmin && resetTarget && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
@@ -2082,6 +2106,11 @@ function LoginModal({
           </div>
         </form>
       </div>
+
     </div>
   );
 }
+
+
+
+
