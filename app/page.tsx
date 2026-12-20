@@ -223,20 +223,57 @@ export default function GangDashboard() {
         setDiscordProfile(JSON.parse(saved) as DiscordProfile);
       }
       const params = new URLSearchParams(window.location.search);
+      const discordError = params.get("discordError");
+      if (discordError) {
+        console.warn("[Discord OAuth Error]", discordError);
+      }
+      const discordLinked = params.get("discordLinked");
+      const discordId = params.get("discordId");
+      const discordUsername = params.get("discordUsername");
+      const discordAvatar = params.get("discordAvatar") || params.get("avatarUrl") || "";
       const rawDiscord = params.get("discord_profile") || params.get("discord_user");
+      let nextProfile: DiscordProfile | null = null;
       if (rawDiscord) {
         const parsed = JSON.parse(decodeURIComponent(rawDiscord)) as DiscordProfile;
-        if (parsed?.id) {
-          setDiscordProfile(parsed);
-          localStorage.setItem("ghostgang_discord_profile", JSON.stringify(parsed));
+        if (parsed?.id) nextProfile = parsed;
+      } else if (discordLinked === "1" && discordId) {
+        const fallbackAvatar =
+          discordAvatar ||
+          `https://cdn.discordapp.com/embed/avatars/${discordId.split("").reduce((acc, ch) => (ch >= "0" && ch <= "9" ? (acc * 10 + Number(ch)) % 5 : acc), 0)}.png`;
+        nextProfile = {
+          id: discordId,
+          username: discordUsername || discordId,
+          globalName: discordUsername || null,
+          avatarUrl: fallbackAvatar,
+        };
+      }
+      if (nextProfile) {
+        setDiscordProfile(nextProfile);
+        localStorage.setItem("ghostgang_discord_profile", JSON.stringify(nextProfile));
+      }
+      const keysToClear = [
+        "discordLinked",
+        "discordId",
+        "discordUsername",
+        "discordAvatar",
+        "avatarUrl",
+        "discordError",
+        "discord_profile",
+        "discord_user",
+      ];
+      let touched = false;
+      for (const k of keysToClear) {
+        if (params.has(k)) {
+          params.delete(k);
+          touched = true;
         }
-        params.delete("discord_profile");
-        params.delete("discord_user");
+      }
+      if (touched) {
         const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
         window.history.replaceState({}, "", nextUrl);
       }
     } catch {
-      // ข้ามถ้าข้อมูล query/storage ไม่ใช่ JSON
+      // ข้ามถ้าข้อมูล query/storage อ่านไม่ได้
     }
   }, []);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -2150,7 +2187,6 @@ function LoginModal({
     </div>
   );
 }
-
 
 
 
