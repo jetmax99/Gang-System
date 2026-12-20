@@ -179,6 +179,7 @@ export default function GangDashboard() {
       leaveLogs,
       resources,
       resourceLogs,
+      resourceRequests,
     });
     if (snapshot === lastSyncHashRef.current) return;
 
@@ -222,6 +223,7 @@ export default function GangDashboard() {
           leaveLogs: payload.leaveLogs ?? leaveLogs,
           resources: payload.resources ?? resources,
           resourceLogs: payload.resourceLogs ?? resourceLogs,
+          resourceRequests: payload.resourceRequests ?? resourceRequests,
         });
         if (remoteSnap === lastSyncHashRef.current) return;
 
@@ -241,7 +243,7 @@ export default function GangDashboard() {
     };
 
     pullRemote();
-    const interval = window.setInterval(pullRemote, 20000);
+    const interval = window.setInterval(pullRemote, 10000);
     const onVis = () => {
       if (document.visibilityState === "visible") pullRemote();
     };
@@ -475,7 +477,7 @@ export default function GangDashboard() {
       type: "success",
       text: `สมัครสมาชิกและเข้าสู่ระบบในชื่อ ${cityName} เรียบร้อยแล้ว`,
     });
-  };;
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -573,7 +575,7 @@ export default function GangDashboard() {
   };
 
   const handleExportJson = () => {
-    downloadBackupJson(account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs);
+    downloadBackupJson(account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs, resourceRequests);
     setStatusMessage({
       type: "success",
       text: "ส่งออกไฟล์สำรอง (.json) เรียบร้อยแล้ว (ไม่รวม base64 รูป)",
@@ -973,7 +975,7 @@ export default function GangDashboard() {
                   )}
                 </div>
                 <CheckInRoom
-                  members={session?.memberId ? members.filter((m) => m.id === session.memberId) : []}
+                  members={members}
                   checkIns={checkIns}
                   setCheckIns={setCheckIns}
                   supabaseConfig={supabaseConfig}
