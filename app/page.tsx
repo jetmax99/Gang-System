@@ -1,7 +1,6 @@
 "use client";
 
 import { GhostMemberDossierModal } from "./components/GhostMemberDossierModal";
-"use client";
 
 import { GhostSplashScreen } from "./components/GhostSplashScreen";
 
