@@ -215,3 +215,15 @@ body {
     transform: none !important;
   }
 }
+/* GHOST_MOBILE_SAFE_AREA */
+html, body {
+  max-width: 100vw;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (padding: env(safe-area-inset-bottom)) {
+  main {
+    padding-bottom: calc(2rem + env(safe-area-inset-bottom));
+  }
+}

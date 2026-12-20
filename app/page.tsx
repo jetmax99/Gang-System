@@ -492,6 +492,7 @@ export default function GangDashboard() {
     });
   };
 
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [activeGhostJob, setActiveGhostJob] = useState<GhostJobType>("airdrop");
   const ghostRaidContainerRef = useRef<HTMLDivElement | null>(null);
   const ghostJobCounts: Record<GhostJobType, number> = {
@@ -999,7 +1000,7 @@ export default function GangDashboard() {
               return (
                 <button
                   key={id}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => { setActiveTab(id); setIsMobileNavOpen(false); }}
                   className={`aegis-nav flex w-full items-center gap-3 border px-4 py-3 text-sm font-semibold ${
                     isActive
                       ? "border-red-500/30 bg-red-600/20 text-red-400 shadow-inner"
@@ -1018,7 +1019,7 @@ export default function GangDashboard() {
           </div>
         </aside>
 
-        <main className="min-h-screen flex-1 overflow-y-auto bg-zinc-950 p-6 md:p-8">
+        <main className="min-h-screen min-w-0 flex-1 overflow-x-clip overflow-y-auto bg-zinc-950 p-4 pb-24 sm:p-6 md:p-8 md:pb-8">
             <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-zinc-800 pb-5">
               <div>
                 <h1 className="text-3xl font-bold text-white">{currentMenuLabel}</h1>
