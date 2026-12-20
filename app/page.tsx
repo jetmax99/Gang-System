@@ -633,7 +633,7 @@ export default function GangDashboard() {
   };
 
   const handleExportJson = () => {
-    downloadBackupJson(account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs, resourceRequests);
+    downloadBackupJson(account, members, checkIns, raidLogs, leaveLogs, resources, resourceLogs);
     setStatusMessage({
       type: "success",
       text: "ส่งออกไฟล์สำรอง (.json) เรียบร้อยแล้ว (ไม่รวม base64 รูป)",
