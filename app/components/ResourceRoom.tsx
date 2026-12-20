@@ -103,6 +103,107 @@ export function ResourceRoom({
   onNotify: (msg: { type: "success" | "error"; text: string }) => void;
 }) {
   const isAdmin = Boolean(session?.authenticated) && session?.role === "Admin";
+  const [reqResourceId, setReqResourceId] = useState("");
+  const [reqQuantity, setReqQuantity] = useState("1");
+  const [reqNote, setReqNote] = useState("");
+
+  const pendingRequests = resourceRequests.filter((r) => r.status === "pending");
+
+  const handleCreateWithdrawalRequest = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!setResourceRequests) {
+      onNotify({ type: "error", text: "ยังไม่พร้อมบันทึกคำขอเบิก กรุณารีเฟรชหน้าเว็บ" });
+      return;
+    }
+    const target = resources.find((item) => item.id === reqResourceId);
+    if (!target) {
+      onNotify({ type: "error", text: "กรุณาเลือกรายการของที่ต้องการเบิก" });
+      return;
+    }
+    const qty = Math.floor(Number(reqQuantity));
+    if (!Number.isFinite(qty) || qty <= 0) {
+      onNotify({ type: "error", text: "จำนวนที่เบิกต้องมากกว่า 0" });
+      return;
+    }
+    if (qty > target.quantity) {
+      onNotify({ type: "error", text: `สต็อกไม่พอ (คงเหลือ ${target.quantity} ชิ้น)` });
+      return;
+    }
+
+    const newReq: ResourceWithdrawalRequest = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      resourceId: target.id,
+      resourceName: target.name,
+      category: target.category,
+      quantity: qty,
+      note: reqNote.trim() || undefined,
+      requestedBy: session?.displayName || "Guest",
+      requestedAt: new Date().toISOString(),
+      status: "pending",
+    };
+
+    setResourceRequests((prev) => [newReq, ...prev]);
+    setReqQuantity("1");
+    setReqNote("");
+    onNotify({ type: "success", text: `ส่งคำขอเบิก ${target.name} x${qty} แล้ว (รอแอดมินอนุมัติ)` });
+  };
+
+  const handleApproveWithdrawal = (req: ResourceWithdrawalRequest) => {
+    if (!isAdmin || !setResourceRequests) return;
+    const stockItem = resources.find((item) => item.id === req.resourceId);
+    if (!stockItem) {
+      onNotify({ type: "error", text: `ไม่พบรายการ ${req.resourceName} ในคลังแล้ว` });
+      return;
+    }
+    if (stockItem.quantity < req.quantity) {
+      onNotify({
+        type: "error",
+        text: `สต็อก ${req.resourceName} ไม่พอ (คงเหลือ ${stockItem.quantity}, ขอเบิก ${req.quantity})`,
+      });
+      return;
+    }
+
+    setResources((prev) =>
+      prev.map((item) =>
+        item.id === req.resourceId
+          ? { ...item, quantity: Math.max(0, item.quantity - req.quantity) }
+          : item
+      )
+    );
+    setResourceRequests((prev) =>
+      prev.map((item) =>
+        item.id === req.id
+          ? {
+              ...item,
+              status: "approved",
+              reviewedBy: session?.displayName || "Admin",
+              reviewedAt: new Date().toISOString(),
+            }
+          : item
+      )
+    );
+    onNotify({
+      type: "success",
+      text: `อนุมัติให้เบิก ${req.resourceName} x${req.quantity} แก่ ${req.requestedBy} และหักสต็อกแล้ว`,
+    });
+  };
+
+  const handleRejectWithdrawal = (req: ResourceWithdrawalRequest) => {
+    if (!isAdmin || !setResourceRequests) return;
+    setResourceRequests((prev) =>
+      prev.map((item) =>
+        item.id === req.id
+          ? {
+              ...item,
+              status: "rejected",
+              reviewedBy: session?.displayName || "Admin",
+              reviewedAt: new Date().toISOString(),
+            }
+          : item
+      )
+    );
+    onNotify({ type: "success", text: `ปฏิเสธคำขอเบิก ${req.resourceName} x${req.quantity} แล้ว` });
+  };
 
   const [preview, setPreview] = useState<{ dataUrl: string; name: string } | null>(null);
   const [ocrText, setOcrText] = useState("");
@@ -650,6 +751,183 @@ export function ResourceRoom({
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* ===== ระบบเบิกของแก๊ง ===== */}
+      <div className="space-y-4 rounded-xl border border-zinc-800 bg-zinc-900/70 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-lg font-bold text-white">เบิกของแก๊ง</h3>
+            <p className="text-xs text-zinc-400">
+              ส่งคำขอเบิกเพื่อรอแอดมินส่งมอบของและกดอนุมัติ (หักสต็อกอัตโนมัติเมื่ออนุมัติเท่านั้น)
+            </p>
+          </div>
+          {pendingRequests.length > 0 && (
+            <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-300">
+              รออนุมัติ {pendingRequests.length} รายการ
+            </span>
+          )}
+        </div>
+
+        {/* 1. ฟอร์มขอเบิกของแก๊ง */}
+        <form
+          onSubmit={handleCreateWithdrawalRequest}
+          className="grid grid-cols-1 gap-3 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4 md:grid-cols-12"
+        >
+          <div className="md:col-span-5">
+            <label className="mb-1 block text-xs font-medium text-zinc-400">รายการของ</label>
+            <select
+              value={reqResourceId}
+              onChange={(e) => setReqResourceId(e.target.value)}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+            >
+              <option value="">-- เลือกของที่ต้องการเบิก --</option>
+              {resources.map((item) => (
+                <option key={item.id} value={item.id} disabled={item.quantity <= 0}>
+                  {item.name} ({item.category}) - คงเหลือ {item.quantity}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="mb-1 block text-xs font-medium text-zinc-400">จำนวน</label>
+            <input
+              type="number"
+              min={1}
+              value={reqQuantity}
+              onChange={(e) => setReqQuantity(e.target.value)}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="mb-1 block text-xs font-medium text-zinc-400">หมายเหตุ</label>
+            <input
+              type="text"
+              placeholder="เช่น เอาไปลงแอร์ดรอป"
+              value={reqNote}
+              onChange={(e) => setReqNote(e.target.value)}
+              className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-red-500 focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-end md:col-span-2">
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-500"
+            >
+              ขอเบิกของ
+            </button>
+          </div>
+        </form>
+
+        {/* 2. กล่องคิวรออนุมัติ (เฉพาะแอดมิน) */}
+        {isAdmin && (
+          <div className="space-y-2 rounded-lg border border-amber-500/30 bg-amber-950/15 p-4">
+            <h4 className="text-sm font-bold text-amber-300">
+              คิวรออนุมัติ ({pendingRequests.length})
+            </h4>
+            {pendingRequests.length === 0 ? (
+              <p className="text-xs text-zinc-400">ไม่มีคำขอเบิกที่รออนุมัติ</p>
+            ) : (
+              <div className="space-y-2">
+                {pendingRequests.map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-900/90 px-4 py-3 text-sm"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="font-semibold text-white">
+                        {req.resourceName}{" "}
+                        <span className="text-amber-300">x{req.quantity}</span>
+                        <span className="ml-2 text-xs font-normal text-zinc-400">
+                          โดย {req.requestedBy}
+                        </span>
+                      </div>
+                      <div className="text-xs text-zinc-400">
+                        {new Date(req.requestedAt).toLocaleString("th-TH")}
+                        {req.note ? ` · หมายเหตุ: ${req.note}` : ""}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleApproveWithdrawal(req)}
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500"
+                      >
+                        อนุมัติ (ให้ของแล้ว)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRejectWithdrawal(req)}
+                        className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-zinc-200 transition-colors hover:bg-red-600 hover:text-white"
+                      >
+                        ปฏิเสธ
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 3. ตารางประวัติคำขอเบิกทั้งหมด */}
+        <div className="overflow-x-auto rounded-lg border border-zinc-800">
+          <table className="w-full min-w-[640px] text-left text-xs">
+            <thead className="bg-zinc-950/80 text-zinc-400">
+              <tr>
+                <th className="px-4 py-2.5 font-medium">เวลา</th>
+                <th className="px-4 py-2.5 font-medium">ผู้ขอ</th>
+                <th className="px-4 py-2.5 font-medium">รายการ</th>
+                <th className="px-4 py-2.5 font-medium">จำนวน</th>
+                <th className="px-4 py-2.5 font-medium">หมายเหตุ</th>
+                <th className="px-4 py-2.5 font-medium">สถานะ</th>
+                <th className="px-4 py-2.5 font-medium">ผู้อนุมัติ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800 bg-zinc-900/40 text-zinc-200">
+              {resourceRequests.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-6 text-center text-zinc-500">
+                    ยังไม่มีประวัติคำขอเบิกของ
+                  </td>
+                </tr>
+              ) : (
+                resourceRequests.map((req) => (
+                  <tr key={req.id}>
+                    <td className="px-4 py-2.5 text-zinc-400">
+                      {new Date(req.requestedAt).toLocaleString("th-TH")}
+                    </td>
+                    <td className="px-4 py-2.5 font-medium text-white">{req.requestedBy}</td>
+                    <td className="px-4 py-2.5">{req.resourceName}</td>
+                    <td className="px-4 py-2.5 font-semibold">{req.quantity}</td>
+                    <td className="px-4 py-2.5 text-zinc-400">{req.note || "-"}</td>
+                    <td className="px-4 py-2.5">
+                      {req.status === "pending" && (
+                        <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 font-semibold text-amber-300">
+                          รออนุมัติ
+                        </span>
+                      )}
+                      {req.status === "approved" && (
+                        <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-300">
+                          อนุมัติแล้ว
+                        </span>
+                      )}
+                      {req.status === "rejected" && (
+                        <span className="rounded-full bg-red-500/20 px-2.5 py-0.5 font-semibold text-red-300">
+                          ปฏิเสธ
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-zinc-400">{req.reviewedBy || "-"}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
