@@ -134,7 +134,4 @@ export function GhostMemberDossierModal({
     (discordProfile?.avatarUrl && discordProfile.avatarUrl.trim()) ||
     "";
   const [avatarFailed, setAvatarFailed] = useState(false);
-  useEffect(() => {
-    setAvatarFailed(false);
-  }, [member?.id, memberDiscordAvatar]);
 }
