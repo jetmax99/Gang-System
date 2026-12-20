@@ -185,7 +185,28 @@ function mergeMembersByKey(localList: Member[], remoteList: Member[]): Member[] 
   return Array.from(byKey.values()).filter((m) => String(m.name ?? "").trim().length > 0);
 }
 export default function GangDashboard() {
-  const [monthlyArchives, setMonthlyArchives] = useState<MonthlyArchiveRecord[]>(() => {
+  const [sharedAvatarMap, setSharedAvatarMap] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/members/avatar", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data?.avatars || typeof data.avatars !== "object") return;
+        const clean: Record<string, string> = {};
+        for (const [k, v] of Object.entries(data.avatars as Record<string, unknown>)) {
+          if (typeof v !== "string") continue;
+          const url = v.trim();
+          if (!url.startsWith("https://") || url.includes("<") || url.includes(">")) continue;
+          clean[k.trim().toLowerCase()] = url;
+        }
+        setSharedAvatarMap(clean);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);  const [monthlyArchives, setMonthlyArchives] = useState<MonthlyArchiveRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
       const raw = window.localStorage.getItem("gang_monthly_archives_v1");
@@ -1432,7 +1453,7 @@ return () => {
           onClose={() => setIsLoginModalOpen(false)}
         />
       )}
-      <GhostMemberDossierModal discordAvatarUrl={ghostDossierTarget && String(ghostDossierTarget.name || "").trim().toLowerCase() === String(discordProfile?.globalName || discordProfile?.username || "").trim().toLowerCase() ? dossierAvatarUrl : ""}
+      <GhostMemberDossierModal discordAvatarUrl={(() => { const nameKey = String(ghostDossierTarget?.name || "").trim().toLowerCase(); const idKey = ghostDossierTarget?.id != null ? String(ghostDossierTarget.id).trim().toLowerCase() : ""; const mapped = (nameKey && sharedAvatarMap[nameKey]) || (idKey && sharedAvatarMap[idKey]) || (nameKey === "reysanot" && sharedAvatarMap["semi gardos"]) || ""; if (mapped) return mapped; const myKey = String(discordProfile?.globalName || discordProfile?.username || "").trim().toLowerCase(); return nameKey && myKey && nameKey === myKey ? dossierAvatarUrl : ""; })()}
         member={ghostDossierTarget}
         score={ghostDossierScore}
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
