@@ -8,6 +8,20 @@ function getSupabase() {
   return createClient(supabaseUrl, serviceKey);
 }
 
+function isSafeHttpsImageUrl(raw: unknown): raw is string {
+  if (typeof raw !== "string") return false;
+  const url = raw.trim();
+  if (!url.startsWith("https://")) return false;
+  if (/[<>\s"'`]/.test(url)) return false;
+  if (/วางลิงก์|placeholder|example\.com|your-url/i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export async function GET() {
   try {
     const supabase = getSupabase();
@@ -24,14 +38,21 @@ export async function GET() {
     }
 
     const avatars: Record<string, string> = {};
-    for (const row of data ?? []) {
-      const url = typeof row.discord_avatar_url === "string" ? row.discord_avatar_url.trim() : "";
-      if (!url) continue;
-      if (row.member_key) avatars[String(row.member_key).trim().toLowerCase()] = url;
-      if (row.member_name) avatars[String(row.member_name).trim().toLowerCase()] = url;
+    const records = (data ?? []).map((row) => {
+      const validUrl = isSafeHttpsImageUrl(row.discord_avatar_url) ? row.discord_avatar_url.trim() : null;
+      return {
+        ...row,
+        discord_avatar_url: validUrl,
+      };
+    });
+
+    for (const row of records) {
+      if (!row.discord_avatar_url) continue;
+      if (row.member_key) avatars[String(row.member_key).trim().toLowerCase()] = row.discord_avatar_url;
+      if (row.member_name) avatars[String(row.member_name).trim().toLowerCase()] = row.discord_avatar_url;
     }
 
-    return NextResponse.json({ avatars, records: data ?? [] });
+    return NextResponse.json({ avatars, records });
   } catch {
     return NextResponse.json({ error: "failed to load avatars" }, { status: 500 });
   }
@@ -41,6 +62,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const action = body?.action === "provision" ? "provision" : "link";
+    const source = body?.source === "dispic" ? "dispic" : "discord";
     const memberName = typeof body?.memberName === "string" ? body.memberName.trim() : "";
     const memberId = body?.memberId != null ? String(body.memberId).trim() : "";
     const discordUserId = typeof body?.discordUserId === "string" ? body.discordUserId.trim() : null;
@@ -76,13 +98,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, memberKey, status: "pending_link" });
     }
 
-    if (!avatarUrl) {
-      return NextResponse.json({ error: "missing discordAvatarUrl" }, { status: 400 });
-    }
-
-    const parsed = new URL(avatarUrl);
-    if (parsed.protocol !== "https:") {
-      return NextResponse.json({ error: "avatarUrl must use https" }, { status: 400 });
+    if (!isSafeHttpsImageUrl(avatarUrl)) {
+      return NextResponse.json(
+        { error: "invalid discordAvatarUrl (must be a direct https:// image URL)" },
+        { status: 400 }
+      );
     }
 
     const { error } = await supabase
@@ -93,7 +113,7 @@ export async function POST(request: Request) {
           member_name: memberName || memberId,
           discord_user_id: discordUserId,
           discord_avatar_url: avatarUrl,
-          link_status: "linked",
+          link_status: source === "dispic" ? "linked_dispic" : "linked",
           updated_at: new Date().toISOString(),
         },
         { onConflict: "member_key" }
@@ -103,7 +123,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, memberKey, status: "linked" });
+    return NextResponse.json({ ok: true, memberKey, status: source === "dispic" ? "linked_dispic" : "linked", avatarUrl });
   } catch {
     return NextResponse.json({ error: "invalid request" }, { status: 400 });
   }

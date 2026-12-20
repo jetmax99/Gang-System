@@ -2,6 +2,7 @@
 
 import React, { useMemo } from "react";
 import { X, Shield, Trophy, Swords, Package, CheckCircle2, Clock } from "lucide-react";
+import { syncMemberAvatarToServer } from "../lib/memberAvatarSync";
 
 export interface DossierDiscordProfile {
   id?: string;
@@ -18,6 +19,7 @@ export interface DossierMember {
   status?: string | null;
   points?: number | null;
   discordAvatarUrl?: string | null;
+  onAvatarUpdated?: (memberName: string, url: string) => void;
   discordAvatar?: string | null;
   avatarUrl?: string | null;
 }
@@ -80,6 +82,7 @@ export function GhostMemberDossierModal({
   raidLogs = [],
   checkIns = [],
   discordAvatarUrl,
+  onAvatarUpdated,
   discordProfile,
   onClose,
 }: {
@@ -89,6 +92,7 @@ export function GhostMemberDossierModal({
   raidLogs?: unknown[];
   checkIns?: unknown[];
   discordAvatarUrl?: string | null;
+  onAvatarUpdated?: (memberName: string, url: string) => void;
   discordProfile?: DossierDiscordProfile | null;
   onClose: () => void;
 }) {
@@ -148,9 +152,46 @@ export function GhostMemberDossierModal({
     (typeof member.discordAvatar === "string" && member.discordAvatar.trim()) ||
     (typeof member.avatarUrl === "string" && member.avatarUrl.trim()) ||
     "";
-  const avatarSrc =
+    const [dispicInputOpen, setDispicInputOpen] = React.useState(false);
+  const [dispicUrl, setDispicUrl] = React.useState("");
+  const [dispicSaving, setDispicSaving] = React.useState(false);
+  const [dispicMsg, setDispicMsg] = React.useState<string | null>(null);
+  const [overrideAvatarUrl, setOverrideAvatarUrl] = React.useState<string | null>(null);
+  const [avatarLoadFailed, setAvatarLoadFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setOverrideAvatarUrl(null);
+    setDispicMsg(null);
+    setDispicInputOpen(false);
+  }, [member?.id, member?.name]);
+
+  const handleSaveDispic = async () => {
+    setDispicMsg(null);
+    setDispicSaving(true);
+    try {
+      const targetName = String(member?.name || "").trim();
+      const res = await syncMemberAvatarToServer({
+        memberName: targetName,
+        memberId: member?.id ?? null,
+        avatarUrl: dispicUrl,
+        source: "dispic",
+      });
+      if (!res.ok || !res.avatarUrl) {
+        setDispicMsg(res.error || "ลิงก์ไม่ถูกต้อง");
+        return;
+      }
+      setOverrideAvatarUrl(res.avatarUrl);
+      setAvatarLoadFailed(false);
+      setDispicMsg("ผูก Dispic สำเร็จแล้ว");
+      setDispicInputOpen(false);
+      onAvatarUpdated?.(targetName, res.avatarUrl);
+    } finally {
+      setDispicSaving(false);
+    }
+  };
+const avatarSrc =
     memberOwnAvatar ||
-    (typeof discordAvatarUrl === "string" && discordAvatarUrl.trim()) ||
+    (typeof overrideAvatarUrl === "string" && overrideAvatarUrl.trim()) || (typeof discordAvatarUrl === "string" && discordAvatarUrl.trim()) ||
     "";
 
   const displayScore = typeof score === "number" && Number.isFinite(score) ? score : Number(member.points ?? 0);

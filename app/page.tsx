@@ -1,6 +1,7 @@
 "use client";
 
 import { GhostMemberDossierModal } from "./components/GhostMemberDossierModal";
+import { buildDiscordAvatarUrl, syncMemberAvatarToServer } from "./lib/memberAvatarSync";
 
 import { GhostSplashScreen } from "./components/GhostSplashScreen";
 
@@ -1453,7 +1454,7 @@ return () => {
           onClose={() => setIsLoginModalOpen(false)}
         />
       )}
-      <GhostMemberDossierModal discordAvatarUrl={(() => { const nameKey = String(ghostDossierTarget?.name || "").trim().toLowerCase(); const idKey = ghostDossierTarget?.id != null ? String(ghostDossierTarget.id).trim().toLowerCase() : ""; const mapped = (nameKey && sharedAvatarMap[nameKey]) || (idKey && sharedAvatarMap[idKey]) || (nameKey === "reysanot" && sharedAvatarMap["semi gardos"]) || ""; if (mapped) return mapped; const myKey = String(discordProfile?.globalName || discordProfile?.username || "").trim().toLowerCase(); return nameKey && myKey && nameKey === myKey ? dossierAvatarUrl : ""; })()}
+      <GhostMemberDossierModal onAvatarUpdated={(name, url) => { const k = name.trim().toLowerCase(); if (k) setSharedAvatarMap((prev) => ({ ...prev, [k]: url })); }} discordAvatarUrl={(() => { const nameKey = String(ghostDossierTarget?.name || "").trim().toLowerCase(); const idKey = ghostDossierTarget?.id != null ? String(ghostDossierTarget.id).trim().toLowerCase() : ""; const mapped = (nameKey && sharedAvatarMap[nameKey]) || (idKey && sharedAvatarMap[idKey]) || (nameKey === "reysanot" && sharedAvatarMap["semi gardos"]) || ""; if (mapped) return mapped; const myKey = String(discordProfile?.globalName || discordProfile?.username || "").trim().toLowerCase(); return nameKey && myKey && nameKey === myKey ? dossierAvatarUrl : ""; })()}
         member={ghostDossierTarget}
         score={ghostDossierScore}
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
