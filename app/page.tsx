@@ -1,3 +1,4 @@
+import { GhostSplashScreen } from "./components/GhostSplashScreen";
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
@@ -944,35 +945,13 @@ export default function GangDashboard() {
 
   return (
     <div className="relative min-h-screen w-full overflow-x-clip aegis-canvas font-sans text-zinc-100">
-      <div
-        className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-zinc-950/90 bg-gradient-to-br from-zinc-950/95 via-zinc-900/90 to-red-950/80 backdrop-blur-3xl transition-transform duration-1000 ease-in-out ${
-          hasStarted ? "pointer-events-none -translate-y-full" : "translate-y-0"
-        }`}
-      >
-        <div className="flex flex-col items-center space-y-6 px-4 text-center">
-          <div className="rounded-full border border-red-500/30 bg-red-500/10 p-4 shadow-[0_0_40px_rgba(239,68,68,0.2)]">
-            <Shield className="h-16 w-16 text-red-500" />
-          </div>
-
-          <div>
-            <h1 className="text-5xl font-black uppercase tracking-wider text-white md:text-6xl">
-              {account.gangPrefix || "FIVEM"}{" "}
-              <span className="text-red-500">{account.gangHighlight || "GANG"}</span>
-            </h1>
-            <p className="mt-2 text-sm uppercase tracking-widest text-zinc-400">
-              Management & Operations Dashboard
-            </p>
-          </div>
-
-          <button
-            onClick={() => setHasStarted(true)}
-            className="group relative mt-8 inline-flex items-center justify-center gap-3 overflow-hidden rounded-lg bg-red-600 px-10 py-4 text-lg font-bold uppercase tracking-widest text-white shadow-[0_0_25px_rgba(220,38,38,0.5)] transition-all hover:scale-105 hover:bg-red-500 active:scale-95"
-          >
-            <span>START</span>
-            <ChevronRight className="h-5 w-5 transition-transform group-hover:translate-x-1" />
-          </button>
-        </div>
-      </div>
+      <GhostSplashScreen
+        visible={!hasStarted}
+        prefix="GHOST"
+        highlight="GANG"
+        subtitle="MANAGEMENT & OPERATIONS DASHBOARD"
+        onStart={() => setHasStarted(true)}
+      />
 
       <div
         className={`flex min-h-screen transition-all duration-1000 ${
