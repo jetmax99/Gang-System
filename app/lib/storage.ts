@@ -148,6 +148,7 @@ const KEYS = {
   leaveLogs: "gang_dashboard_leaves_v1",
   resources: "gang_dashboard_resources_v1",
   resourceLogs: "gang_dashboard_resource_logs_v1",
+  resourceRequests: "gang_dashboard_resource_requests_v1",
   session: "gang_dashboard_session_v1",
 };
 
@@ -323,6 +324,7 @@ export function loadLocalData(defaultAccount: AccountSettings): {
   leaveLogs: LeaveRecord[];
   resources: ResourceItem[];
   resourceLogs: ResourceImportLog[];
+  resourceRequests: ResourceWithdrawalRequest[];
 } {
   if (typeof window === "undefined") {
     return {
@@ -333,6 +335,7 @@ export function loadLocalData(defaultAccount: AccountSettings): {
       leaveLogs: [],
       resources: [],
       resourceLogs: [],
+      resourceRequests: [],
     };
   }
 
@@ -344,6 +347,7 @@ export function loadLocalData(defaultAccount: AccountSettings): {
     const rawLeaveLogs = window.localStorage.getItem(KEYS.leaveLogs);
     const rawResources = window.localStorage.getItem(KEYS.resources);
     const rawResourceLogs = window.localStorage.getItem(KEYS.resourceLogs);
+    const rawResourceRequests = window.localStorage.getItem(KEYS.resourceRequests);
 
     const members = rawMembers ? normalizeMembers(JSON.parse(rawMembers)) : [];
     const account = rawAccount
@@ -354,6 +358,17 @@ export function loadLocalData(defaultAccount: AccountSettings): {
     const leaveLogs = rawLeaveLogs ? normalizeLeaveLogs(JSON.parse(rawLeaveLogs)) : [];
     const resources = rawResources ? normalizeResources(JSON.parse(rawResources)) : [];
     const resourceLogs = rawResourceLogs ? normalizeResourceLogs(JSON.parse(rawResourceLogs)) : [];
+    let parsedRequests: unknown = [];
+    if (rawResourceRequests) {
+      try {
+        parsedRequests = JSON.parse(rawResourceRequests);
+      } catch {
+        parsedRequests = [];
+      }
+    }
+    const resourceRequests = Array.isArray(parsedRequests)
+      ? (parsedRequests as ResourceWithdrawalRequest[])
+      : [];
 
     return {
       members,
@@ -363,6 +378,7 @@ export function loadLocalData(defaultAccount: AccountSettings): {
       leaveLogs,
       resources,
       resourceLogs,
+      resourceRequests,
     };
   } catch {
     return {
@@ -373,6 +389,7 @@ export function loadLocalData(defaultAccount: AccountSettings): {
       leaveLogs: [],
       resources: [],
       resourceLogs: [],
+      resourceRequests: [],
     };
   }
 }
@@ -384,7 +401,8 @@ export function saveLocalData(
   raidLogs: RaidLogRecord[] = [],
   leaveLogs: LeaveRecord[] = [],
   resources: ResourceItem[] = [],
-  resourceLogs: ResourceImportLog[] = []
+  resourceLogs: ResourceImportLog[] = [],
+  resourceRequests: ResourceWithdrawalRequest[] = []
 ) {
   if (typeof window === "undefined") return;
   window.localStorage.setItem(KEYS.members, JSON.stringify(members));
@@ -394,6 +412,7 @@ export function saveLocalData(
   window.localStorage.setItem(KEYS.leaveLogs, JSON.stringify(leaveLogs));
   window.localStorage.setItem(KEYS.resources, JSON.stringify(resources));
   window.localStorage.setItem(KEYS.resourceLogs, JSON.stringify(resourceLogs));
+  window.localStorage.setItem(KEYS.resourceRequests, JSON.stringify(resourceRequests));
 }
 
 export function clearLocalData() {
@@ -414,7 +433,8 @@ export function downloadBackupJson(
   raidLogs: RaidLogRecord[] = [],
   leaveLogs: LeaveRecord[] = [],
   resources: ResourceItem[] = [],
-  resourceLogs: ResourceImportLog[] = []
+  resourceLogs: ResourceImportLog[] = [],
+  resourceRequests: ResourceWithdrawalRequest[] = []
 ) {
   const payload: GangBackupPayload = {
     version: 2,
@@ -426,6 +446,7 @@ export function downloadBackupJson(
     leaveLogs,
     resources,
     resourceLogs,
+    resourceRequests,
   };
 
   const blob = new Blob([JSON.stringify(payload, null, 2)], {
