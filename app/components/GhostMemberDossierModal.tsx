@@ -123,7 +123,6 @@ export function GhostMemberDossierModal({
     return items.slice(0, 30);
   }, [member, raidLogs, checkIns]);
 
-  if (!member) return null;
 
   const raidItems = history.filter((h) => h.kind === "RAID");
   const memberRecord = member as unknown as Record<string, unknown>;
@@ -133,5 +132,7 @@ export function GhostMemberDossierModal({
     (typeof memberRecord.avatarUrl === "string" && memberRecord.avatarUrl.trim()) ||
     (discordProfile?.avatarUrl && discordProfile.avatarUrl.trim()) ||
     "";
+
+  if (!member) return null;
   const [avatarFailed, setAvatarFailed] = useState(false);
 }
