@@ -216,8 +216,9 @@ export default function GangDashboard() {
     authenticated: false,
   });
   const [discordProfile, setDiscordProfile] = useState<DiscordProfile | null>(null);
-  const [headerDiscordAvatar, setHeaderDiscordAvatar] = useState<string>("");
+  const [dossierAvatarUrl, setDossierAvatarUrl] = useState<string>("");
   const discordHeaderRef = useRef<HTMLDivElement | null>(null);
+  const [headerDiscordAvatar, setHeaderDiscordAvatar] = useState<string>("");
   useEffect(() => {
     try {
       const saved = localStorage.getItem("ghostgang_discord_profile");
@@ -508,7 +509,7 @@ export default function GangDashboard() {
         }
       })
       .catch(() => {});
-  return () => {
+return () => {
       active = false;
     };
   }, [supabaseConfig]);
@@ -565,6 +566,13 @@ export default function GangDashboard() {
 
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [selectedDossierName, setSelectedDossierName] = useState<string | null>(null);
+  const openDossierWithAvatar = (memberName: string) => {
+    const img = discordHeaderRef.current?.querySelector("img") as HTMLImageElement | null;
+    const headerSrc = (img?.currentSrc || img?.getAttribute("src") || "").trim();
+    const fallbackSrc = (discordProfile?.avatarUrl || "").trim();
+    setDossierAvatarUrl(headerSrc || fallbackSrc || "");
+    setSelectedDossierName(memberName);
+  };
   const [activeGhostJob, setActiveGhostJob] = useState<GhostJobType>("airdrop");
   const ghostRaidContainerRef = useRef<HTMLDivElement | null>(null);
   const ghostJobCounts: Record<GhostJobType, number> = {
@@ -1296,7 +1304,7 @@ export default function GangDashboard() {
             )}
             {activeTab === "summary" && (
               <div className="space-y-6">
-              <GhostPodiumCard items={ghostLeaderboard} onSelectLeader={(item) => setSelectedDossierName(item.name)} />
+              <GhostPodiumCard items={ghostLeaderboard} onSelectLeader={(item) => openDossierWithAvatar(item.name)} />
               <AttendanceSummaryDashboard
                 members={members}
                 checkIns={checkIns}
@@ -1406,13 +1414,12 @@ export default function GangDashboard() {
           onClose={() => setIsLoginModalOpen(false)}
         />
       )}
-      <GhostMemberDossierModal
+      <GhostMemberDossierModal discordAvatarUrl={dossierAvatarUrl || discordProfile?.avatarUrl || ""}
         member={ghostDossierTarget}
         score={ghostDossierScore}
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
         raidLogs={raidLogs}
         checkIns={checkIns}
-        discordAvatarUrl={discordProfile?.avatarUrl || ""}
         onClose={() => setSelectedDossierName(null)}
       />
 
