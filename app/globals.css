@@ -66,3 +66,157 @@ body {
   .hud-pulse { animation: none; }
   .hud-card { transition: none; }
 }
+/* GHOST_HUD_MOTION_V1 */
+@keyframes ghostSheen {
+  0% { transform: translateX(-140%) skewX(-20deg); }
+  100% { transform: translateX(260%) skewX(-20deg); }
+}
+
+@keyframes ghostPulseRing {
+  0% { transform: scale(0.9); opacity: 0.85; }
+  70% { transform: scale(2.1); opacity: 0; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+.ghost-hud-card {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 10% 0%, rgba(239, 68, 68, 0.14), transparent 55%),
+    linear-gradient(180deg, rgba(24, 24, 27, 0.92), rgba(9, 9, 11, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 14px 34px -18px rgba(0, 0, 0, 0.9);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
+}
+
+.ghost-hud-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(248, 113, 113, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 20px 44px -16px rgba(220, 38, 38, 0.35);
+}
+
+.ghost-btn-pop {
+  position: relative;
+  overflow: hidden;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease, filter 200ms ease;
+}
+
+.ghost-btn-pop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: translateX(-140%) skewX(-20deg);
+  pointer-events: none;
+}
+
+.ghost-btn-pop:hover {
+  transform: translateY(-2px) scale(1.03);
+  box-shadow: 0 10px 26px -6px rgba(239, 68, 68, 0.6);
+}
+
+.ghost-btn-pop:hover::after {
+  animation: ghostSheen 720ms ease forwards;
+}
+
+.ghost-btn-pop:active {
+  transform: translateY(1px) scale(0.95);
+}
+
+.ghost-ping-dot {
+  position: relative;
+}
+
+.ghost-ping-dot::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: ghostPulseRing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-hud-card,
+  .ghost-btn-pop,
+  .ghost-btn-pop::after,
+  .ghost-ping-dot::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* GHOST_HUD_MOTION_V2 */
+@keyframes ghostJelly {
+  0%   { transform: scale(1, 1) translateY(0); }
+  25%  { transform: scale(1.09, 0.91) translateY(-2px); }
+  45%  { transform: scale(0.95, 1.06) translateY(-4px); }
+  65%  { transform: scale(1.04, 0.97) translateY(-2px); }
+  85%  { transform: scale(0.99, 1.02) translateY(-1px); }
+  100% { transform: scale(1.03, 1.03) translateY(-2px); }
+}
+
+@keyframes ghostIconKick {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  40% { transform: translateX(4px) rotate(-6deg); }
+  70% { transform: translateX(-1px) rotate(3deg); }
+}
+
+.ghost-jelly:hover {
+  animation: ghostJelly 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ghost-jelly:active {
+  animation: none;
+  transform: scale(0.94, 0.94) translateY(1px);
+  transition: transform 90ms ease-out;
+}
+
+.ghost-nav-pop {
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 180ms ease, border-color 180ms ease;
+}
+
+.ghost-nav-pop:hover {
+  transform: translateX(5px) scale(1.02);
+}
+
+.ghost-nav-pop:hover svg {
+  animation: ghostIconKick 460ms ease;
+}
+
+.ghost-nav-pop:active {
+  transform: translateX(2px) scale(0.97);
+}
+
+.ghost-danger-ring {
+  position: relative;
+  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease;
+}
+
+.ghost-danger-ring:hover {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow:
+    0 0 0 1px rgba(248, 113, 113, 0.55),
+    0 0 24px rgba(239, 68, 68, 0.45);
+}
+
+.ghost-danger-ring:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-jelly,
+  .ghost-jelly:hover,
+  .ghost-nav-pop,
+  .ghost-nav-pop:hover,
+  .ghost-nav-pop:hover svg,
+  .ghost-danger-ring,
+  .ghost-danger-ring:hover {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
