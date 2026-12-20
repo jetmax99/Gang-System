@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { MemberAvatar } from "./MemberAvatar";
 import { X, Shield, Trophy, CheckCircle2, Swords, Package, Clock } from "lucide-react";
 
@@ -124,16 +124,14 @@ export function GhostMemberDossierModal({
   }, [member, raidLogs, checkIns]);
 
 
-  const raidItems = history.filter((h) => h.kind === "RAID");
-  const memberRecord = member as unknown as Record<string, unknown>;
+  
   if (!member) return null;
-const memberDiscordAvatar =
+const raidItems = history.filter((h) => h.kind === "RAID");
+    const memberRecord = member as unknown as Record<string, unknown>;
+  const memberDiscordAvatar =
     (typeof memberRecord.discordAvatarUrl === "string" && memberRecord.discordAvatarUrl.trim()) ||
     (typeof memberRecord.discordAvatar === "string" && memberRecord.discordAvatar.trim()) ||
     (typeof memberRecord.avatarUrl === "string" && memberRecord.avatarUrl.trim()) ||
     (discordProfile?.avatarUrl && discordProfile.avatarUrl.trim()) ||
     "";
-
-  if (!member) return null;
-  const [avatarFailed, setAvatarFailed] = useState(false);
 }
