@@ -150,8 +150,12 @@ export function GhostCheckInBar({
 }
 
 export function GhostJobQuickBar({
+  activeJob,
+  counts,
   onSelectJob,
 }: {
+  activeJob?: GhostJobType;
+  counts?: Partial<Record<GhostJobType, number>>;
   onSelectJob: (job: GhostJobType) => void;
 }) {
   const jobs: { key: GhostJobType; label: string; tag: string; code: string }[] = [
@@ -163,32 +167,52 @@ export function GhostJobQuickBar({
 
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {jobs.map((job) => (
-        <button
-          key={job.key}
-          type="button"
-          onClick={() => onSelectJob(job.key)}
-          className="aegis-tile group flex flex-col justify-between p-4 text-left"
-        >
-          <div className="flex w-full items-center justify-between font-mono text-[10px]">
-            <span className="tracking-[0.2em] text-zinc-500 group-hover:text-rose-400">
-              OP-{job.code} · {job.tag}
-            </span>
-            <span className="text-zinc-400 transition-transform duration-200 group-hover:translate-x-1 group-hover:text-rose-300">
-              + บันทึก
-            </span>
-          </div>
-          <div className="mt-3 flex items-center justify-between">
-            <span className="text-base font-semibold tracking-tight text-white">
-              {job.label}
-            </span>
-            <span className="h-1.5 w-1.5 rounded-full bg-white/20 transition-colors group-hover:bg-rose-500" />
-          </div>
-        </button>
-      ))}
+      {jobs.map((job) => {
+        const isSelected = activeJob === job.key;
+        const count = counts?.[job.key] ?? 0;
+        return (
+          <button
+            key={job.key}
+            type="button"
+            aria-pressed={isSelected}
+            onClick={() => onSelectJob(job.key)}
+            className={`aegis-tile group flex flex-col justify-between p-4 text-left ${
+              isSelected
+                ? "border-rose-500/80 ring-1 ring-rose-500/50 bg-gradient-to-b from-rose-950/35 to-[#0b0d12]"
+                : ""
+            }`}
+          >
+            <div className="flex w-full items-center justify-between font-mono text-[10px]">
+              <span
+                className={`tracking-[0.2em] ${
+                  isSelected ? "text-rose-300" : "text-zinc-500 group-hover:text-rose-400"
+                }`}
+              >
+                OP-{job.code} · {job.tag}
+              </span>
+              <span
+                className={`transition-transform duration-200 group-hover:translate-x-1 ${
+                  isSelected ? "font-semibold text-rose-200" : "text-zinc-400 group-hover:text-rose-300"
+                }`}
+              >
+                {isSelected ? "กำลังเลือก" : "+ บันทึก"}
+              </span>
+            </div>
+            <div className="mt-3 flex items-end justify-between gap-2">
+              <span className="text-base font-semibold tracking-tight text-white">
+                {job.label}
+              </span>
+              <span className="font-mono text-xs text-zinc-400">
+                {count} ครั้ง
+              </span>
+            </div>
+          </button>
+        );
+      })}
     </div>
   );
 }
+
 
 export function GhostPodiumCard({ items }: { items: GhostLeaderItem[] }) {
   const top3 = items.slice(0, 3);

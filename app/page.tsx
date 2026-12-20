@@ -492,6 +492,27 @@ export default function GangDashboard() {
     });
   };
 
+  const [activeGhostJob, setActiveGhostJob] = useState<GhostJobType>("airdrop");
+  const ghostRaidContainerRef = useRef<HTMLDivElement | null>(null);
+  const ghostJobCounts: Record<GhostJobType, number> = {
+    airdrop: raidLogs.filter((r) =>
+      String((r as Record<string, unknown>).type ?? (r as Record<string, unknown>).category ?? "")
+        .toLowerCase()
+        .includes("airdrop")
+    ).length,
+    shop: raidLogs.filter((r) =>
+      String((r as Record<string, unknown>).type ?? (r as Record<string, unknown>).category ?? "")
+        .includes("งัดร้าน")
+    ).length,
+    bank: raidLogs.filter((r) =>
+      String((r as Record<string, unknown>).type ?? (r as Record<string, unknown>).category ?? "")
+        .includes("ธนาคาร")
+    ).length,
+    gunshop: raidLogs.filter((r) =>
+      String((r as Record<string, unknown>).type ?? (r as Record<string, unknown>).category ?? "")
+        .includes("ร้านปืน")
+    ).length,
+  };
   const handleGhostSelectJob = (job: GhostJobType) => {
     const labels: Record<GhostJobType, string> = {
       airdrop: "Airdrop",
@@ -499,10 +520,27 @@ export default function GangDashboard() {
       bank: "งัดธนาคาร",
       gunshop: "งัดร้านปืน",
     };
+    setActiveGhostJob(job);
     setActiveTab("airdrop");
     setStatusMessage({
       type: "success",
-      text: "เลือกหมวดบันทึกงาน: " + labels[job] + " (กรอกหลักฐานต่อในห้องด้านล่าง)",
+      text: "สลับประเภทงานเป็น: " + labels[job],
+    });
+    requestAnimationFrame(() => {
+      const root = ghostRaidContainerRef.current;
+      const select = root?.querySelector("select") as HTMLSelectElement | null;
+      if (select) {
+        const target = labels[job];
+        const match = Array.from(select.options).find(
+          (opt) => opt.value === target || opt.text.includes(target)
+        );
+        if (match && select.value !== match.value) {
+          const proto = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value");
+          proto?.set?.call(select, match.value);
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        select.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
     });
   };
 
@@ -1167,8 +1205,8 @@ export default function GangDashboard() {
               />
             )}
             {activeTab === "airdrop" && (
-              <div className="space-y-6">
-              <GhostJobQuickBar onSelectJob={handleGhostSelectJob} />
+              <div ref={ghostRaidContainerRef} className="space-y-6">
+                <GhostJobQuickBar activeJob={activeGhostJob} counts={ghostJobCounts} onSelectJob={handleGhostSelectJob} />
               <RaidEvidenceRoom
                 members={members}
                 raidLogs={raidLogs}
@@ -1178,7 +1216,7 @@ export default function GangDashboard() {
                 canUploadEvidence={canUploadEvidence}
                 onNotify={setStatusMessage}
               />
-            </div>
+              </div>
             )}
             {activeTab === "summary" && (
               <div className="space-y-6">
