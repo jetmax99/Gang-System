@@ -1,5 +1,6 @@
-import { GhostSplashScreen } from "./components/GhostSplashScreen";
 "use client";
+
+import { GhostSplashScreen } from "./components/GhostSplashScreen";
 
 import React, { useEffect, useRef, useState } from "react";
 import {
