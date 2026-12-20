@@ -10,6 +10,9 @@ export type Member = {
   monthlyHours: number;
   pinHash?: string;
   accountRole?: "Admin" | "User";
+  discordId?: string;
+  discordUsername?: string;
+  avatarUrl?: string;
 };
 
 export type AccountSettings = {

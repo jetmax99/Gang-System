@@ -36,6 +36,7 @@ import {
   subscribeMembersLive,
   upsertMemberToCloud,
 } from "./lib/membersSync";
+import { sendDiscordNotify } from "./lib/discordNotify";
 import {
   type AccountSettings,
   type CheckInRecord,
@@ -167,6 +168,9 @@ function mergeMembersByKey(localList: Member[], remoteList: Member[]): Member[] 
       name: mergedName,
       pinHash: top.pinHash ?? base.pinHash,
       accountRole: top.accountRole ?? base.accountRole,
+      discordId: top.discordId ?? base.discordId,
+      discordUsername: top.discordUsername ?? base.discordUsername,
+      avatarUrl: top.avatarUrl ?? base.avatarUrl,
     };
 
     byKey.set(matchedKey, merged);
@@ -592,6 +596,7 @@ export default function GangDashboard() {
     };
 
     const nextMembers = [...members, newMember];
+    void sendDiscordNotify({ title: "สมาชิกใหม่", description: newMember.name, avatarUrl: newMember.avatarUrl });
     void upsertMemberToCloud({
       id: String(newMember.id),
       name: newMember.name,
@@ -604,6 +609,9 @@ export default function GangDashboard() {
       monthly_hours: Number(newMember.monthlyHours ?? 0),
       pin_hash: newMember.pinHash ?? null,
       account_role: newMember.accountRole ?? "User",
+      discord_id: newMember.discordId ?? null,
+      discord_username: newMember.discordUsername ?? null,
+      avatar_url: newMember.avatarUrl ?? null,
     });
     setMembers(nextMembers);
     const nextSession = {

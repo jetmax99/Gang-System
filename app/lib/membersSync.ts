@@ -13,7 +13,10 @@ export type GangMemberRow = {
   pin_hash?: string | null;
   account_role?: string;
   updated_at?: string;
-  [key: string]: unknown;
+  [key: string]: unknown;
+  discord_id?: string | null;
+  discord_username?: string | null;
+  avatar_url?: string | null;
 };
 
 let clientCache: SupabaseClient | null = null;

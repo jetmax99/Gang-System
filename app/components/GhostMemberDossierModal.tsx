@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { MemberAvatar } from "./MemberAvatar";
 import { X, Shield, Trophy, CheckCircle2, Swords, Package, Clock } from "lucide-react";
 
 export interface DossierMember {
