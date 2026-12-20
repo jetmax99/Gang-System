@@ -220,3 +220,126 @@ body {
     transform: none !important;
   }
 }
+/* GHOST_HUD_MOTION_V3 */
+@property --ghost-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ghostAngleSpin {
+  to { --ghost-angle: 360deg; }
+}
+
+@keyframes ghostScanSweep {
+  0% { transform: translateY(-120%); opacity: 0; }
+  25% { opacity: 0.35; }
+  100% { transform: translateY(260%); opacity: 0; }
+}
+
+@keyframes ghostJellyV3 {
+  0%   { transform: scale(1, 1) translateY(0); }
+  22%  { transform: scale(1.11, 0.89) translateY(-2px); }
+  45%  { transform: scale(0.95, 1.07) translateY(-5px); }
+  68%  { transform: scale(1.04, 0.97) translateY(-2px); }
+  86%  { transform: scale(0.99, 1.02) translateY(-1px); }
+  100% { transform: scale(1.03, 1.03) translateY(-2px); }
+}
+
+.ghost-hud-pro {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(110% 80% at 15% 0%, rgba(239, 68, 68, 0.18), transparent 55%),
+    linear-gradient(165deg, rgba(24, 24, 29, 0.95), rgba(8, 8, 11, 0.98));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 40px -22px rgba(0, 0, 0, 0.95);
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 280ms ease;
+}
+
+.ghost-hud-pro::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent, rgba(248, 113, 113, 0.08), transparent);
+  transform: translateY(-120%);
+  pointer-events: none;
+}
+
+.ghost-hud-pro:hover {
+  transform: translateY(-3px);
+  border-color: rgba(248, 113, 113, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 22px 48px -18px rgba(220, 38, 38, 0.42);
+}
+
+.ghost-hud-pro:hover::before {
+  animation: ghostScanSweep 1.15s ease-out;
+}
+
+.ghost-conic-btn {
+  position: relative;
+  z-index: 0;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(135deg, rgba(220, 38, 38, 0.95), rgba(127, 29, 29, 0.95)) padding-box,
+    conic-gradient(from var(--ghost-angle), rgba(255, 255, 255, 0.1), rgba(251, 191, 36, 0.9), rgba(248, 113, 113, 1), rgba(255, 255, 255, 0.1)) border-box;
+  animation: ghostAngleSpin 3.6s linear infinite;
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 240ms ease, filter 200ms ease;
+}
+
+.ghost-conic-btn:hover {
+  animation: ghostAngleSpin 1.3s linear infinite, ghostJellyV3 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.55), 0 0 12px rgba(251, 191, 36, 0.25);
+}
+
+.ghost-conic-btn:active {
+  animation: none;
+  transform: scale(0.93) translateY(1px);
+}
+
+.ghost-job-card {
+  position: relative;
+  overflow: hidden;
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
+}
+
+.ghost-job-card::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -60%;
+  width: 45%;
+  height: 200%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18), transparent);
+  transform: rotate(22deg);
+  transition: left 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.ghost-job-card:hover {
+  transform: translateY(-5px) scale(1.02);
+  box-shadow: 0 18px 36px -14px rgba(239, 68, 68, 0.45);
+}
+
+.ghost-job-card:hover::after {
+  left: 135%;
+}
+
+.ghost-job-card:active {
+  transform: translateY(0) scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghost-hud-pro,
+  .ghost-hud-pro::before,
+  .ghost-conic-btn,
+  .ghost-job-card,
+  .ghost-job-card::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
