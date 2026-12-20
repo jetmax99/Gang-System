@@ -19,7 +19,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="th">
-      <body>{children}        <Analytics />
+      <body>
+        {children}
+        <Analytics />
       </body>
     </html>
   );
