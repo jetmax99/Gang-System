@@ -216,6 +216,8 @@ export default function GangDashboard() {
     authenticated: false,
   });
   const [discordProfile, setDiscordProfile] = useState<DiscordProfile | null>(null);
+  const [headerDiscordAvatar, setHeaderDiscordAvatar] = useState<string>("");
+  const discordHeaderRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     try {
       const saved = localStorage.getItem("ghostgang_discord_profile");
@@ -1410,6 +1412,7 @@ export default function GangDashboard() {
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}
         raidLogs={raidLogs}
         checkIns={checkIns}
+        discordAvatarUrl={headerDiscordAvatar || discordProfile?.avatarUrl || ""}
         onClose={() => setSelectedDossierName(null)}
       />
 
@@ -2128,6 +2131,21 @@ function LoginModal({
   onSubmit: (e: React.FormEvent) => void;
   onClose: () => void;
 }) {
+  useEffect(() => {
+    const syncHeaderAvatar = () => {
+      const img = discordHeaderRef.current?.querySelector("img") as HTMLImageElement | null;
+      const src = img?.currentSrc || img?.getAttribute("src") || "";
+      if (src) {
+        setHeaderDiscordAvatar((prev) => (prev === src ? prev : src));
+      } else if (discordProfile?.avatarUrl) {
+        setHeaderDiscordAvatar((prev) => (prev === discordProfile.avatarUrl ? prev : discordProfile.avatarUrl || ""));
+      }
+    };
+    syncHeaderAvatar();
+    const timer = window.setTimeout(syncHeaderAvatar, 400);
+    return () => window.clearTimeout(timer);
+  }, [discordProfile, ghostDossierTarget]);
+
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <div className="w-full max-w-sm overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 shadow-2xl">
