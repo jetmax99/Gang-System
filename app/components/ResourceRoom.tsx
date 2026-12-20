@@ -225,7 +225,7 @@ export function ResourceRoom({
         await pushToSupabase(
           cfg as never,
           current?.account ?? ({} as never),
-          current?.members ?? [],
+          current?.members && current.members.length > 0 ? current.members : (((session as unknown as { members?: unknown[] })?.members ?? []) as never),
           current?.checkIns ?? [],
           current?.raidLogs ?? [],
           current?.leaveLogs ?? [],
