@@ -289,7 +289,7 @@ export default function GangDashboard() {
         isApplyingRemoteRef.current = true;
         lastSyncHashRef.current = remoteSnap;
         if (payload.account) setAccount(payload.account);
-        if (Array.isArray(payload.members)) setMembers((prev) => mergeMembersByKey(prev, payload.members));
+        if (Array.isArray(payload.members) && payload.members.length > 0) setMembers((prev) => mergeMembersByKey(prev, payload.members));
         if (Array.isArray(payload.checkIns)) setCheckIns(payload.checkIns);
         if (Array.isArray(payload.raidLogs)) setRaidLogs(payload.raidLogs.filter((r) => !deletedRaidIdsRef.current.has(String(r.id))));
         if (Array.isArray(payload.leaveLogs)) setLeaveLogs(payload.leaveLogs);
@@ -486,6 +486,7 @@ export default function GangDashboard() {
     setMembers(nextMembers);
     const nextSession = {
       role: assignedRole,
+      memberId: newMember.id,
       displayName: cityName,
       authenticated: true,
     };
@@ -658,7 +659,7 @@ export default function GangDashboard() {
         ),
       };
 
-      setMembers(payload.members);
+      if (Array.isArray(payload.members) && payload.members.length > 0) setMembers((prev) => mergeMembersByKey(prev, payload.members));
       setCheckIns(payload.checkIns);
       setRaidLogs(payload.raidLogs);
       setLeaveLogs(payload.leaveLogs);
@@ -779,7 +780,7 @@ export default function GangDashboard() {
         ),
       };
 
-      setMembers(payload.members);
+      if (Array.isArray(payload.members) && payload.members.length > 0) setMembers((prev) => mergeMembersByKey(prev, payload.members));
       setCheckIns(payload.checkIns);
       setRaidLogs(payload.raidLogs);
       setLeaveLogs(payload.leaveLogs);
