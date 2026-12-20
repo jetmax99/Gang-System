@@ -205,6 +205,23 @@ export function ResourceRoom({
     onNotify({ type: "success", text: `ปฏิเสธคำขอเบิก ${req.resourceName} x${req.quantity} แล้ว` });
   };
 
+  const handleDeleteWithdrawal = (req: ResourceWithdrawalRequest) => {
+    if (!isAdmin || !setResourceRequests) return;
+    setResourceRequests((prev) => prev.filter((item) => item.id !== req.id));
+    onNotify({ type: "success", text: `ลบประวัติคำขอเบิก ${req.resourceName} x${req.quantity} แล้ว` });
+  };
+
+  const handleClearFinishedWithdrawals = () => {
+    if (!isAdmin || !setResourceRequests) return;
+    const finishedCount = resourceRequests.filter((item) => item.status !== "pending").length;
+    if (finishedCount === 0) {
+      onNotify({ type: "error", text: "ไม่มีประวัติที่อนุมัติหรือปฏิเสธแล้วให้ล้าง" });
+      return;
+    }
+    setResourceRequests((prev) => prev.filter((item) => item.status === "pending"));
+    onNotify({ type: "success", text: `ล้างประวัติคำขอเบิกที่จบแล้ว ${finishedCount} รายการ` });
+  };
+
   const [preview, setPreview] = useState<{ dataUrl: string; name: string } | null>(null);
   const [ocrText, setOcrText] = useState("");
   const [draftRows, setDraftRows] = useState<ParsedLine[]>([]);
@@ -877,7 +894,22 @@ export function ResourceRoom({
         )}
 
         {/* 3. ตารางประวัติคำขอเบิกทั้งหมด */}
-        <div className="overflow-x-auto rounded-lg border border-zinc-800">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="text-sm font-bold text-zinc-200">
+              ประวัติคำขอเบิก ({resourceRequests.length})
+            </h4>
+            {isAdmin && resourceRequests.some((r) => r.status !== "pending") && (
+              <button
+                type="button"
+                onClick={handleClearFinishedWithdrawals}
+                className="rounded-lg border border-red-500/40 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-300 transition-colors hover:bg-red-600 hover:text-white"
+              >
+                ล้างประวัติที่จบแล้ว
+              </button>
+            )}
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-zinc-800">
           <table className="w-full min-w-[640px] text-left text-xs">
             <thead className="bg-zinc-950/80 text-zinc-400">
               <tr>
@@ -888,12 +920,13 @@ export function ResourceRoom({
                 <th className="px-4 py-2.5 font-medium">หมายเหตุ</th>
                 <th className="px-4 py-2.5 font-medium">สถานะ</th>
                 <th className="px-4 py-2.5 font-medium">ผู้อนุมัติ</th>
+                {isAdmin && <th className="px-4 py-2.5 text-right font-medium">จัดการ</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800 bg-zinc-900/40 text-zinc-200">
               {resourceRequests.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-zinc-500">
+                  <td colSpan={isAdmin ? 8 : 7} className="px-4 py-6 text-center text-zinc-500">
                     ยังไม่มีประวัติคำขอเบิกของ
                   </td>
                 </tr>
@@ -925,11 +958,23 @@ export function ResourceRoom({
                       )}
                     </td>
                     <td className="px-4 py-2.5 text-zinc-400">{req.reviewedBy || "-"}</td>
+                    {isAdmin && (
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteWithdrawal(req)}
+                          className="rounded border border-zinc-700 bg-zinc-800 px-2.5 py-1 text-xs font-medium text-red-300 transition-colors hover:border-red-500 hover:bg-red-600 hover:text-white"
+                        >
+                          ลบ
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
             </tbody>
           </table>
+          </div>
         </div>
       </div>
 
