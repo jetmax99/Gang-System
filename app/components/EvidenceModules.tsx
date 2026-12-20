@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createWorker, PSM } from "tesseract.js";
 import { cropAndZoomForOcr, cropBottomRightDataUrl, type OcrCropPreset } from "@/app/lib/ocrCrop";
 import { pullFromSupabase, pushToSupabase } from "@/app/lib/supabaseSync";
+import { deleteMonthlyArchiveFromSupabase } from "@/app/lib/archiveSync";
 import {
   Camera,
   CheckCircle2,
