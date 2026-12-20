@@ -567,6 +567,27 @@ return () => {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [selectedDossierName, setSelectedDossierName] = useState<string | null>(null);
   const openDossierWithAvatar = (memberName: string) => {
+    const normalizedTarget = memberName.trim().toLowerCase();
+    const currentUserName = String(
+      (typeof currentUser === "string" ? currentUser : (currentUser as { name?: string } | null)?.name) ?? ""
+    )
+      .trim()
+      .toLowerCase();
+    const discordName = String(discordProfile?.globalName || discordProfile?.username || "")
+      .trim()
+      .toLowerCase();
+
+    const isSelf =
+      Boolean(normalizedTarget) &&
+      ((currentUserName && normalizedTarget === currentUserName) ||
+        (discordName && normalizedTarget === discordName));
+
+    if (!isSelf) {
+      setDossierAvatarUrl("");
+      setSelectedDossierName(memberName);
+      return;
+    }
+
     const img = discordHeaderRef.current?.querySelector("img") as HTMLImageElement | null;
     const headerSrc = (img?.currentSrc || img?.getAttribute("src") || "").trim();
     const fallbackSrc = (discordProfile?.avatarUrl || "").trim();
@@ -1414,7 +1435,7 @@ return () => {
           onClose={() => setIsLoginModalOpen(false)}
         />
       )}
-      <GhostMemberDossierModal discordAvatarUrl={dossierAvatarUrl || discordProfile?.avatarUrl || ""}
+      <GhostMemberDossierModal discordAvatarUrl={dossierAvatarUrl}
         member={ghostDossierTarget}
         score={ghostDossierScore}
         rank={ghostDossierRank > 0 ? ghostDossierRank : undefined}

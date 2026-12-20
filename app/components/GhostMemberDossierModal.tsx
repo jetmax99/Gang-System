@@ -145,7 +145,6 @@ export function GhostMemberDossierModal({
 
   const avatarSrc =
     (typeof discordAvatarUrl === "string" && discordAvatarUrl.trim()) ||
-    (discordProfile?.avatarUrl && discordProfile.avatarUrl.trim()) ||
     (typeof member.discordAvatarUrl === "string" && member.discordAvatarUrl.trim()) ||
     (typeof member.discordAvatar === "string" && member.discordAvatar.trim()) ||
     (typeof member.avatarUrl === "string" && member.avatarUrl.trim()) ||
