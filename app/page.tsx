@@ -483,6 +483,19 @@ export default function GangDashboard() {
     };
 
     const nextMembers = [...members, newMember];
+    void upsertMemberToCloud({
+      id: String(newMember.id),
+      name: newMember.name,
+      nickname: newMember.nickname ?? "",
+      role: newMember.role,
+      position: newMember.position ?? "",
+      is_online: newMember.status === "Online",
+      daily_hours: Number(newMember.dailyHours ?? 0),
+      weekly_hours: Number(newMember.weeklyHours ?? 0),
+      monthly_hours: Number(newMember.monthlyHours ?? 0),
+      pin_hash: newMember.pinHash ?? null,
+      account_role: newMember.accountRole ?? "User",
+    });
     setMembers(nextMembers);
     const nextSession = {
       role: assignedRole,
@@ -613,6 +626,19 @@ export default function GangDashboard() {
     setMembers((prev) =>
       prev.map((m) => (m.id === resetTarget.id ? { ...m, pinHash: nextHash } : m))
     );
+    void upsertMemberToCloud({
+      id: String(resetTarget.id),
+      name: resetTarget.name,
+      nickname: resetTarget.nickname ?? "",
+      role: resetTarget.role,
+      position: resetTarget.position ?? "",
+      is_online: resetTarget.status === "Online",
+      daily_hours: Number(resetTarget.dailyHours ?? 0),
+      weekly_hours: Number(resetTarget.weeklyHours ?? 0),
+      monthly_hours: Number(resetTarget.monthlyHours ?? 0),
+      pin_hash: nextHash,
+      account_role: resetTarget.accountRole ?? "User",
+    });
     setStatusMessage({
       type: "success",
       text: `รีเซ็ตรหัสผ่าน 4 หลักของ ${resetTarget.name} เรียบร้อยแล้ว`,
