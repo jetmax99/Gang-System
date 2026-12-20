@@ -111,6 +111,23 @@ const MENU_ITEMS = [
   { id: "account", label: "รายละเอียดบัญชี", icon: UserCog },
 ];
 
+function mergeMembersByKey(localList: Member[], remoteList: Member[]): Member[] {
+  const map = new Map<string, Member>();
+  const keyOf = (m: Member) =>
+    String(m.name ?? "").trim().toLowerCase() || String(m.id ?? "").trim().toLowerCase();
+
+  for (const item of remoteList) {
+    const k = keyOf(item);
+    if (k) map.set(k, item);
+  }
+  for (const item of localList) {
+    const k = keyOf(item);
+    if (!k) continue;
+    const prev = map.get(k);
+    map.set(k, prev ? { ...prev, ...item } : item);
+  }
+  return Array.from(map.values());
+}
 export default function GangDashboard() {
   const [monthlyArchives, setMonthlyArchives] = useState<MonthlyArchiveRecord[]>(() => {
     if (typeof window === "undefined") return [];
@@ -230,7 +247,7 @@ export default function GangDashboard() {
         isApplyingRemoteRef.current = true;
         lastSyncHashRef.current = remoteSnap;
         if (payload.account) setAccount(payload.account);
-        if (Array.isArray(payload.members)) setMembers(payload.members);
+        if (Array.isArray(payload.members)) setMembers((prev) => mergeMembersByKey(prev, payload.members));
         if (Array.isArray(payload.checkIns)) setCheckIns(payload.checkIns);
         if (Array.isArray(payload.raidLogs)) setRaidLogs(payload.raidLogs);
         if (Array.isArray(payload.leaveLogs)) setLeaveLogs(payload.leaveLogs);
@@ -243,7 +260,7 @@ export default function GangDashboard() {
     };
 
     pullRemote();
-    const interval = window.setInterval(pullRemote, 10000);
+    const interval = window.setInterval(pullRemote, 8000);
     const onVis = () => {
       if (document.visibilityState === "visible") pullRemote();
     };
@@ -263,7 +280,7 @@ export default function GangDashboard() {
       if (!active || !cloud) return;
       setMembers((prev) => {
         const prevMap = new Map(prev.map((m) => [String(m.id), m]));
-        return cloud.map((c) => {
+        return mergeMembersByKey(prev, cloud.map((c) => {
           const local = prevMap.get(String(c.id));
           const roleVal = (c.role === "ตัวสำรอง" ? "ตัวสำรอง" : "ตัวจริง") as
             | "ตัวจริง"
@@ -297,7 +314,7 @@ export default function GangDashboard() {
                 weeklyHours: Number(c.weekly_hours ?? 0),
                 monthlyHours: Number(c.monthly_hours ?? 0),
               } as Member);
-        });
+        }));
       });
     };
     reload();
@@ -430,7 +447,7 @@ export default function GangDashboard() {
       displayName: cityName,
       authenticated: true,
     };
-    saveLocalData(nextMembers, account, checkIns, raidLogs, leaveLogs, resources, resourceLogs);
+    saveLocalData(nextMembers, account, checkIns, raidLogs, leaveLogs, resources, resourceLogs, resourceRequests);
     saveUserSession(nextSession);
 
     if (supabaseConfig.url.trim() && supabaseConfig.anonKey.trim()) {
