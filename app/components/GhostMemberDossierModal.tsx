@@ -4,6 +4,12 @@ import React, { useMemo } from "react";
 import { MemberAvatar } from "./MemberAvatar";
 import { X, Shield, Trophy, CheckCircle2, Swords, Package, Clock } from "lucide-react";
 
+export interface DossierDiscordProfile {
+  id?: string;
+  username?: string;
+  globalName?: string | null;
+  avatarUrl?: string;
+}
 export interface DossierMember {
   id: string | number;
   name: string;
@@ -118,6 +124,16 @@ export function GhostMemberDossierModal({
   if (!member) return null;
 
   const raidItems = history.filter((h) => h.kind === "RAID");
+  const memberRecord = member as unknown as Record<string, unknown>;
+  const memberDiscordAvatar =
+    (typeof memberRecord.discordAvatarUrl === "string" && memberRecord.discordAvatarUrl) ||
+    (typeof memberRecord.discordAvatar === "string" && memberRecord.discordAvatar) ||
+    (discordProfile?.avatarUrl &&
+    (!memberRecord.discordId ||
+      !discordProfile.id ||
+      String(memberRecord.discordId) === String(discordProfile.id))
+      ? discordProfile.avatarUrl
+      : "");
   const winCount = raidItems.filter((h) => /ชนะ|win|victory/i.test(h.result || "")).length;
   const checkInCount = history.filter((h) => h.kind === "CHECKIN").length;
   const winRate = raidItems.length > 0 ? Math.round((winCount / raidItems.length) * 100) : 0;
@@ -134,7 +150,17 @@ export function GhostMemberDossierModal({
       >
         <div className="mb-5 flex items-start justify-between gap-4 border-b border-white/10 pb-4">
           <div className="flex items-center gap-3.5">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-rose-500/40 bg-rose-950/50 text-rose-300">
+            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-rose-500/40 bg-rose-950/50 text-rose-300">
+              {memberDiscordAvatar ? (
+                <img
+                  src={memberDiscordAvatar}
+                  alt={member.name}
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = "none";
+                  }}
+                />
+              ) : null}
               <Shield className="h-7 w-7" />
             </div>
             <div>
