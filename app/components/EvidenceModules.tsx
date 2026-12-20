@@ -721,6 +721,11 @@ export function CheckInRoom({
   const scanIdRef = useRef(0);
 
   const isAdmin = Boolean(session.authenticated) && session.role === "Admin";
+  useEffect(() => {
+    if (!isAdmin && session.memberId && selectedMemberId !== session.memberId) {
+      setSelectedMemberId(session.memberId);
+    }
+  }, [isAdmin, session.memberId, selectedMemberId]);
   const canSaveCheckIn = canUploadEvidence && dateCheck.status === "matched";
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -819,7 +824,7 @@ export function CheckInRoom({
       return;
     }
 
-    const memberId = session.memberId || selectedMemberId || members[0]?.id;
+    const memberId = !isAdmin ? (session.memberId || 0) : (session.memberId || selectedMemberId || members[0]?.id);
     if (!memberId) {
       onNotify({ type: "error", text: "ไม่พบรายชื่อสมาชิกในระบบ" });
       return;
@@ -881,7 +886,7 @@ export function CheckInRoom({
             <label className="mb-1.5 block text-sm text-zinc-400">สมาชิก</label>
             <select
               disabled={!canUploadEvidence}
-              value={selectedMemberId}
+              value={isAdmin ? selectedMemberId : (session.memberId || selectedMemberId)}
               onChange={(e) => setSelectedMemberId(Number(e.target.value))}
               className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3.5 py-2.5 text-white focus:border-red-500 focus:outline-none disabled:opacity-50"
             >
