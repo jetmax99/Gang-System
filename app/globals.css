@@ -67,153 +67,157 @@ body {
   .hud-card { transition: none; }
 }
 
-/* GHOST_HUD_MOTION_V4_ORBITAL */
-@keyframes shipGridDrift {
-  0% { background-position: 0px 0px, 0px 0px; }
-  100% { background-position: 48px 48px, -48px 48px; }
+/* GHOST_HUD_MOTION_AEGIS_PRO */
+@keyframes aegisSweep {
+  0%   { transform: translateX(-130%) skewX(-18deg); opacity: 0; }
+  35%  { opacity: 0.55; }
+  100% { transform: translateX(250%) skewX(-18deg); opacity: 0; }
 }
 
-@keyframes shipBeamSweep {
-  0% { transform: translateX(-160%) skewX(-24deg); opacity: 0; }
-  30% { opacity: 0.55; }
-  100% { transform: translateX(280%) skewX(-24deg); opacity: 0; }
+@keyframes aegisPulse {
+  0%   { transform: scale(0.9); opacity: 0.85; }
+  75%  { transform: scale(2.2); opacity: 0; }
+  100% { transform: scale(2.2); opacity: 0; }
 }
 
-@keyframes shipPulse {
-  0% { transform: scale(0.85); opacity: 0.9; }
-  75% { transform: scale(2.4); opacity: 0; }
-  100% { transform: scale(2.4); opacity: 0; }
-}
-
-@keyframes shipSpringHover {
+@keyframes aegisSpringBounce {
   0%   { transform: translateY(0) scale(1); }
-  35%  { transform: translateY(-5px) scale(1.05, 0.96); }
-  65%  { transform: translateY(-2px) scale(0.98, 1.03); }
-  100% { transform: translateY(-3px) scale(1.02); }
+  35%  { transform: translateY(-4px) scale(1.04, 0.97); }
+  68%  { transform: translateY(-1.5px) scale(0.99, 1.02); }
+  100% { transform: translateY(-2px) scale(1.015); }
 }
 
-.ship-bridge-bg {
-  background-color: #05060a;
+.aegis-canvas {
+  background-color: #07080c;
   background-image:
-    radial-gradient(ellipse 80% 45% at 50% -10%, rgba(239, 68, 68, 0.22), transparent 65%),
-    radial-gradient(circle at 88% 20%, rgba(34, 211, 238, 0.09), transparent 45%),
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
-  animation: shipGridDrift 24s linear infinite;
+    radial-gradient(900px 420px at 50% -120px, rgba(225, 29, 72, 0.16), transparent 65%),
+    radial-gradient(520px 320px at 92% 14%, rgba(244, 63, 94, 0.08), transparent 70%),
+    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: auto, auto, 64px 64px, 64px 64px;
+  font-variant-numeric: tabular-nums;
 }
 
-.ship-panel {
+.aegis-surface {
+  position: relative;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(19, 21, 28, 0.92) 0%, rgba(10, 12, 16, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 20px 50px -28px rgba(0, 0, 0, 0.95);
+  transition: border-color 220ms ease, box-shadow 260ms ease, transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aegis-surface:hover {
+  border-color: rgba(251, 113, 133, 0.36);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 24px 60px -26px rgba(225, 29, 72, 0.28);
+}
+
+.aegis-btn {
   position: relative;
   overflow: hidden;
-  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
-  background: linear-gradient(155deg, rgba(17, 20, 29, 0.94), rgba(6, 8, 13, 0.98));
-  border: 1px solid rgba(248, 113, 113, 0.28);
+  border-radius: 12px;
+  border: 1px solid rgba(253, 164, 175, 0.38);
+  background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
   box-shadow:
-    inset 0 1px 0 rgba(165, 243, 252, 0.14),
-    inset 0 -1px 0 rgba(239, 68, 68, 0.25),
-    0 20px 45px -24px rgba(0, 0, 0, 0.95);
-  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 10px 26px -10px rgba(225, 29, 72, 0.65);
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease, filter 180ms ease;
 }
 
-.ship-panel::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: linear-gradient(180deg, #22d3ee, #ef4444, #f59e0b);
-  opacity: 0.75;
-}
-
-.ship-panel:hover {
-  transform: translateY(-2px);
-  border-color: rgba(34, 211, 238, 0.45);
-  box-shadow:
-    inset 0 1px 0 rgba(165, 243, 252, 0.24),
-    0 24px 55px -20px rgba(239, 68, 68, 0.35);
-}
-
-.ship-btn {
-  position: relative;
-  overflow: hidden;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  background: linear-gradient(135deg, #ef4444 0%, #991b1b 58%, #0e7490 140%);
-  border: 1px solid rgba(254, 202, 202, 0.45);
-  box-shadow: 0 0 24px rgba(239, 68, 68, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 220ms ease, filter 200ms ease;
-}
-
-.ship-btn::after {
+.aegis-btn::after {
   content: "";
   position: absolute;
   inset: 0;
-  width: 48%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
-  transform: translateX(-160%) skewX(-24deg);
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: translateX(-130%) skewX(-18deg);
   pointer-events: none;
 }
 
-.ship-btn:hover {
-  animation: shipSpringHover 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  box-shadow: 0 0 34px rgba(239, 68, 68, 0.6), 0 0 16px rgba(34, 211, 238, 0.35);
+.aegis-btn:hover {
+  animation: aegisSpringBounce 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 16px 34px -10px rgba(244, 63, 94, 0.72);
 }
 
-.ship-btn:hover::after {
-  animation: shipBeamSweep 680ms ease forwards;
+.aegis-btn:hover::after {
+  animation: aegisSweep 620ms ease forwards;
 }
 
-.ship-btn:active {
+.aegis-btn:active {
   animation: none;
-  transform: scale(0.94) translateY(1px);
+  transform: scale(0.96) translateY(1px);
 }
 
-.ship-tile {
+.aegis-tile {
   position: relative;
   overflow: hidden;
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
-  background:
-    linear-gradient(180deg, rgba(20, 26, 38, 0.92), rgba(7, 9, 14, 0.98));
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1), border-color 220ms ease, box-shadow 260ms ease;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(22, 25, 34, 0.88) 0%, rgba(11, 13, 18, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 260ms ease;
 }
 
-.ship-tile:hover {
-  transform: translateY(-6px) scale(1.02);
-  border-color: rgba(34, 211, 238, 0.7);
-  box-shadow: 0 22px 46px -18px rgba(34, 211, 238, 0.35), 0 0 24px rgba(239, 68, 68, 0.25);
+.aegis-tile:hover {
+  transform: translateY(-4px) scale(1.015);
+  border-color: rgba(251, 113, 133, 0.5);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 44px -20px rgba(225, 29, 72, 0.38);
 }
 
-.ship-tile:active {
-  transform: scale(0.96);
+.aegis-tile:active {
+  transform: scale(0.97);
 }
 
-.ship-nav {
-  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
-  transition: transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1), background-color 180ms ease, color 180ms ease;
+.aegis-nav {
+  border-radius: 12px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, color 180ms ease, border-color 180ms ease;
 }
 
-.ship-nav:hover {
-  transform: translateX(6px) scale(1.02);
+.aegis-nav:hover {
+  transform: translateX(4px);
 }
 
-.ship-nav:active {
-  transform: translateX(2px) scale(0.97);
+.aegis-nav:active {
+  transform: translateX(1px) scale(0.98);
 }
 
-.ship-ping {
+.aegis-ping {
   position: relative;
 }
 
-.ship-ping::before {
+.aegis-ping::before {
   content: "";
   position: absolute;
   inset: 0;
   border-radius: 9999px;
   background: currentColor;
-  animation: shipPulse 1.7s cubic-bezier(0, 0, 0.2, 1) infinite;
+  animation: aegisPulse 1.9s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
-.ship-toast {
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  backdrop-filter: blur(12px);
+.aegis-toast {
+  border-radius: 12px;
+  backdrop-filter: blur(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aegis-canvas,
+  .aegis-surface,
+  .aegis-btn,
+  .aegis-btn::after,
+  .aegis-tile,
+  .aegis-nav,
+  .aegis-ping::before {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
 }
