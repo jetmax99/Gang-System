@@ -126,7 +126,8 @@ export function GhostMemberDossierModal({
 
   const raidItems = history.filter((h) => h.kind === "RAID");
   const memberRecord = member as unknown as Record<string, unknown>;
-  const memberDiscordAvatar =
+  if (!member) return null;
+const memberDiscordAvatar =
     (typeof memberRecord.discordAvatarUrl === "string" && memberRecord.discordAvatarUrl.trim()) ||
     (typeof memberRecord.discordAvatar === "string" && memberRecord.discordAvatar.trim()) ||
     (typeof memberRecord.avatarUrl === "string" && memberRecord.avatarUrl.trim()) ||
